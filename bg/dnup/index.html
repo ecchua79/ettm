@@ -1,0 +1,1346 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dnup - 翻轉換牌策略桌遊</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Fredoka', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        felt: '#123824',
+                        feltDark: '#0a2316',
+                        accentGold: '#fbbf24',
+                        cardBg: '#fefefe'
+                    },
+                    keyframes: {
+                        pulseGlow: {
+                            '0%, 100%': { boxShadow: '0 0 15px rgba(251, 191, 36, 0.6)' },
+                            '50%': { boxShadow: '0 0 25px rgba(251, 191, 36, 0.9)' },
+                        },
+                        flipIn: {
+                            '0%': { transform: 'rotateY(90deg) scale(0.8)', opacity: '0' },
+                            '100%': { transform: 'rotateY(0deg) scale(1)', opacity: '1' }
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulseGlow 2s infinite',
+                        'flip-in': 'flipIn 0.3s ease-out forwards'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0b131e;
+            color: #f3f4f6;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Felt table radial background */
+        .table-felt {
+            background: radial-gradient(circle, #1a4d31 0%, #0d2a1b 70%, #05140c 100%);
+            box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Playing Card Styling */
+        .card-item {
+            perspective: 1000px;
+            transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s ease;
+            transform-style: preserve-3d;
+        }
+
+        /* Card color themes based on active top number */
+        .val-low { border-top: 4px solid #38bdf8; }
+        .val-mid { border-top: 4px solid #f59e0b; }
+        .val-high { border-top: 4px solid #f43f5e; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between font-sans overflow-x-hidden">
+
+    <!-- TOAST NOTIFICATION BANNER -->
+    <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 bg-amber-500 text-gray-950 font-black px-5 py-2.5 rounded-2xl text-sm shadow-2xl transition-all duration-300 opacity-0 pointer-events-none z-50 flex items-center gap-2 border border-amber-300">
+        <i class="fa-solid fa-bell text-base"></i>
+        <span id="toast-msg">提示訊息</span>
+    </div>
+
+    <!-- TOP BAR / HEADER -->
+    <header class="bg-gray-900/90 backdrop-blur border-b border-gray-800 px-4 py-2 flex items-center justify-between z-20">
+        <!-- Logo -->
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-br from-amber-400 to-amber-600 text-gray-950 font-black px-3 py-1 rounded-xl text-xl tracking-wider shadow-lg flex items-center gap-1">
+                <span>dn</span><i class="fa-solid fa-arrows-rotate text-sm animate-spin" style="animation-duration: 8s;"></i><span>up</span>
+            </div>
+            <span class="text-xs text-gray-400 hidden sm:inline">翻轉換牌策略桌遊</span>
+        </div>
+
+        <!-- Game Info Badges -->
+        <div class="flex items-center space-x-3 text-sm">
+            <div class="bg-gray-800 px-3 py-1 rounded-lg border border-gray-700 flex items-center gap-2">
+                <i class="fa-solid fa-trophy text-amber-400"></i>
+                <span>勝分目標: <strong id="target-score-display" class="text-amber-400">4</strong> 分</span>
+            </div>
+            <div class="bg-gray-800 px-3 py-1 rounded-lg border border-gray-700 flex items-center gap-2">
+                <i class="fa-solid fa-rotate text-emerald-400"></i>
+                <span>第 <strong id="round-num-display" class="text-emerald-400">1</strong> 輪</span>
+            </div>
+        </div>
+
+        <!-- Utility Buttons -->
+        <div class="flex items-center space-x-2">
+            <button onclick="toggleAudio()" id="sound-btn" class="p-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700 transition" title="聲音開關">
+                <i class="fa-solid fa-volume-high"></i>
+            </button>
+            <button onclick="openRulesModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-semibold transition flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-book-open"></i> <span>規則說明</span>
+            </button>
+            <button onclick="resetGame()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-sm font-semibold transition flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-arrows-rotate"></i> <span>重新開局</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN GAME LAYOUT -->
+    <main class="flex-1 flex flex-col lg:flex-row p-2 sm:p-4 gap-4 max-w-7xl mx-auto w-full">
+
+        <!-- GAME BOARD & SEATS (LEFT / CENTER) -->
+        <section class="flex-1 flex flex-col justify-between table-felt rounded-3xl border-4 border-emerald-950 p-4 shadow-2xl relative min-h-[460px]">
+            
+            <!-- AI OPPONENTS TOP ROW -->
+            <div id="ai-seats-container" class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full z-10">
+                <!-- AI seat boxes injected dynamically -->
+            </div>
+
+            <!-- TABLE CENTER ANNOUNCEMENT -->
+            <div class="my-auto py-2 flex flex-col items-center justify-center relative">
+                <div id="center-message" class="text-center">
+                    <span class="bg-black/50 backdrop-blur px-4 py-2 rounded-full text-amber-300 text-xs sm:text-sm border border-amber-500/30 font-semibold shadow-lg">
+                        <i class="fa-solid fa-hand-pointer mr-1"></i> 請選擇手牌或對手執行行動
+                    </span>
+                </div>
+            </div>
+
+            <!-- HUMAN PLAYER BOARD AREA (BOTTOM SEAT) -->
+            <div id="human-seat-box" class="bg-gray-900/90 backdrop-blur-md rounded-2xl p-3 border-2 border-emerald-500/50 shadow-lg relative transition-all">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <div id="p0-avatar" class="w-8 h-8 rounded-full bg-emerald-500 text-gray-950 flex items-center justify-center font-black text-sm">
+                            P1
+                        </div>
+                        <div>
+                            <span class="font-bold text-emerald-300 text-sm" id="p0-name">你 (玩家)</span>
+                            <span id="p0-turn-tag" class="hidden text-xs bg-amber-400 text-gray-950 px-2 py-0.5 rounded-full font-bold ml-2 animate-pulse">輪到你了！</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <div class="text-gray-300">手牌: <strong id="p0-hand-count" class="text-amber-400 text-sm">0</strong> 張</div>
+                        <div class="text-gray-300">總分: <strong id="p0-score-count" class="text-emerald-400 text-sm">0</strong> 分</div>
+                    </div>
+                </div>
+
+                <!-- Human Played Set (Sitting in front of player) -->
+                <div class="bg-emerald-950/60 rounded-xl p-2 min-h-[64px] border border-emerald-800/60 flex items-center justify-between">
+                    <span class="text-xs text-emerald-400/70 font-semibold uppercase tracking-wider pl-1">面前置牌 (下回合開始前棄掉)</span>
+                    <div id="p0-table-set" class="flex items-center gap-2">
+                        <!-- Played cards placed here -->
+                        <span class="text-xs text-gray-500 italic">目前無置牌</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- SIDEBAR: GAME LOG & SCORES -->
+        <aside class="w-full lg:w-80 flex flex-col gap-3">
+            
+            <!-- SCOREBOARD PANEL -->
+            <div class="bg-gray-900 rounded-2xl border border-gray-800 p-3 shadow-lg">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                    <span><i class="fa-solid fa-list-ol text-amber-400 mr-1"></i> 玩家計分榜</span>
+                    <span id="player-count-badge" class="text-[10px] bg-gray-800 px-2 py-0.5 rounded text-gray-300">3人局</span>
+                </h3>
+                <div id="scoreboard-list" class="space-y-1.5">
+                    <!-- Score rows injected here -->
+                </div>
+            </div>
+
+            <!-- ACTION LOG PANEL -->
+            <div class="bg-gray-900 rounded-2xl border border-gray-800 p-3 shadow-lg flex-1 flex flex-col min-h-[200px]">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                    <span><i class="fa-solid fa-clock-rotate-left text-indigo-400 mr-1"></i> 對局動態</span>
+                    <button onclick="clearLog()" class="text-[10px] text-gray-500 hover:text-gray-300">清空</button>
+                </h3>
+                <div id="game-log" class="flex-1 overflow-y-auto text-xs space-y-2 pr-1 max-h-[240px]">
+                    <!-- Log entries -->
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- BOTTOM ACTION & HAND CONTROLS -->
+    <footer class="bg-gray-900/95 border-t border-gray-800 p-3 z-20">
+        <div class="max-w-7xl mx-auto flex flex-col gap-3">
+            
+            <!-- HAND CARDS CONTAINER -->
+            <div class="flex items-center justify-between gap-2 overflow-x-auto pb-1 min-h-[110px] px-2" id="hand-cards-wrapper">
+                <!-- Cards rendered dynamically -->
+            </div>
+
+            <!-- ACTION BUTTONS TOOLBAR -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-800/80">
+                
+                <!-- Action Tip -->
+                <div class="text-xs text-gray-400 flex items-center gap-1.5" id="action-hint">
+                    <i class="fa-solid fa-hand-pointer text-amber-400"></i>
+                    <span>點擊選擇手牌，或點擊下方按鈕執行</span>
+                </div>
+
+                <!-- Primary Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Action 1: Play Set -->
+                    <button id="btn-play-set" onclick="handleActionPlaySet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-35 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-paper-plane"></i> <span>打出組合</span>
+                    </button>
+
+                    <!-- Action 2: Add to Opponent -->
+                    <button id="btn-add-card" onclick="handleActionAddCard()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-35 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-square-plus"></i> <span>加入對手</span>
+                    </button>
+
+                    <!-- Action 3: Steal Opponent Set -->
+                    <button id="btn-steal-set" onclick="handleActionStealSet()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-35 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-hand-holding-hand"></i> <span>強奪組合</span>
+                    </button>
+
+                    <!-- Action 4: Flip Entire Hand -->
+                    <button id="btn-flip-hand" onclick="handleActionFlipHand()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i> <span>翻轉全牌 (180°)</span>
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- RULES MODAL -->
+    <div id="rules-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-900 border border-gray-700 rounded-3xl max-w-2xl w-full p-6 text-gray-200 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+                <h2 class="text-xl font-bold text-amber-400 flex items-center gap-2">
+                    <i class="fa-solid fa-book-open"></i> dnup 遊戲規則說明
+                </h2>
+                <button onclick="closeRulesModal()" class="text-gray-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto my-4 space-y-4 text-sm leading-relaxed pr-2">
+                <div class="bg-emerald-950/40 p-3 rounded-xl border border-emerald-800/50">
+                    <h4 class="font-bold text-emerald-300 mb-1">🎯 遊戲核心機制：雙向數字與翻轉</h4>
+                    <p class="text-gray-300 text-xs">
+                        每張卡牌上下兩端印有不同的數字（例如上方 8、下方 2）。玩家手牌中上方顯示的數字為**有效數值**。你可以自由調整卡牌左右順序，但**絕不能單獨旋轉卡牌**，除非透過特定行動！
+                    </p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-amber-300 mb-2">🎲 玩家回合流程 (四選一)</h4>
+                    <p class="text-xs text-gray-400 mb-2">在你的回合開始時，上回合留在你面前的卡牌會先被移至棄牌區。接著你必須**正好選擇以下四種行動之一**：</p>
+
+                    <ol class="space-y-2 text-xs">
+                        <li class="bg-gray-800 p-2.5 rounded-lg border-l-4 border-emerald-500">
+                            <strong class="text-emerald-400 font-bold block mb-0.5">1. 出牌 (打出組合)</strong>
+                            打出 1 張或多張相同數值的卡牌放置在自己面前。若場上已有其他玩家放置相同張數的組合，你打出的數值必須**嚴格大於**對方。被壓制的那位玩家必須**立刻將其卡牌收回手牌，且每一張牌都必須 180 度翻轉**！
+                        </li>
+                        <li class="bg-gray-800 p-2.5 rounded-lg border-l-4 border-sky-500">
+                            <strong class="text-sky-400 font-bold block mb-0.5">2. 增牌 (加入對手組合)</strong>
+                            打出 1 張牌加入一位對手面前的組合中（數值必須相同）。若此舉使該組合張數增加並與第三位玩家的組合形成張數相同，則進行數值比較，較低數值的玩家同樣必須**翻轉收回手牌**。
+                        </li>
+                        <li class="bg-gray-800 p-2.5 rounded-lg border-l-4 border-amber-500">
+                            <strong class="text-amber-400 font-bold block mb-0.5">3. 奪牌 (搶走組合)</strong>
+                            選擇一位對手面前的卡牌組合，直接將其全部拿走，並在**全部旋轉 180 度**後加入自己的手牌中。
+                        </li>
+                        <li class="bg-gray-800 p-2.5 rounded-lg border-l-4 border-purple-500">
+                            <strong class="text-purple-400 font-bold block mb-0.5">4. 轉牌 (翻轉全牌)</strong>
+                            跳過本回合打牌與互動，將你自己**整手卡牌全部旋轉 180 度**，原本的小數字可能瞬間變成大數字！
+                        </li>
+                    </ol>
+                </div>
+
+                <div class="bg-gray-800/80 p-3 rounded-xl border border-gray-700">
+                    <h4 class="font-bold text-gray-200 mb-1">🏆 勝負與計分</h4>
+                    <ul class="list-disc list-inside text-xs text-gray-300 space-y-1">
+                        <li>第一位率先清空手牌的玩家獲得 <strong class="text-amber-400">2 分</strong>。</li>
+                        <li>第二位清空手牌的玩家獲得 <strong class="text-amber-400">1 分</strong>，該輪立即結束。</li>
+                        <li>先累積獲得 <strong class="text-amber-400">4 分</strong> 的玩家贏得整場遊戲勝利！</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-gray-800 flex justify-end">
+                <button onclick="closeRulesModal()" class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold rounded-xl text-sm transition">
+                    我明白了，開始遊戲！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER / ROUND END MODAL -->
+    <div id="game-over-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-gray-900 border-2 border-amber-500/60 rounded-3xl max-w-md w-full p-6 text-center text-gray-200 shadow-2xl animate-flip-in">
+            <div id="modal-icon-box" class="w-16 h-16 rounded-full bg-amber-500/20 text-amber-400 text-3xl flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 id="modal-title" class="text-2xl font-black text-amber-400 mb-1">回合結束！</h2>
+            <p id="modal-subtitle" class="text-xs text-gray-400 mb-4">得分統計與戰局結算</p>
+
+            <div id="modal-score-summary" class="bg-gray-800/80 rounded-2xl p-4 mb-5 border border-gray-700 text-left space-y-2">
+                <!-- Score breakdown inserted dynamically -->
+            </div>
+
+            <button id="modal-next-btn" onclick="nextRoundOrReset()" class="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-black rounded-xl text-base shadow-lg transition">
+                進入下一輪
+            </button>
+        </div>
+    </div>
+
+
+    <!-- GAME LOGIC SCRIPT -->
+    <script>
+        /* ==========================================================================
+           AUDIO SYNTHESIZER (WEB AUDIO API)
+           ========================================================================== */
+        const Sound = {
+            enabled: true,
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+            },
+            play(type) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const ctx = this.ctx;
+                    if (ctx.state === 'suspended') ctx.resume();
+                    const now = ctx.currentTime;
+
+                    if (type === 'card') {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(450, now);
+                        osc.frequency.exponentialRampToValueAtTime(1000, now + 0.08);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.08);
+                    } else if (type === 'flip') {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(200, now);
+                        osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+                        gain.gain.setValueAtTime(0.25, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    } else if (type === 'attack') {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(280, now);
+                        osc.frequency.linearRampToValueAtTime(90, now + 0.2);
+                        gain.gain.setValueAtTime(0.3, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.2);
+                    } else if (type === 'win') {
+                        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                            gain.gain.setValueAtTime(0.2, now + i * 0.09);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(now + i * 0.09);
+                            osc.stop(now + i * 0.09 + 0.35);
+                        });
+                    }
+                } catch(e) { console.warn("Audio error:", e); }
+            }
+        };
+
+        function toggleAudio() {
+            Sound.enabled = !Sound.enabled;
+            const btn = document.getElementById('sound-btn');
+            btn.innerHTML = Sound.enabled 
+                ? `<i class="fa-solid fa-volume-high"></i>`
+                : `<i class="fa-solid fa-volume-xmark text-rose-400"></i>`;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-banner');
+            const msgEl = document.getElementById('toast-msg');
+            if (!toast || !msgEl) return;
+            msgEl.innerText = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2600);
+        }
+
+        /* ==========================================================================
+           GAME ENGINE & STATE
+           ========================================================================== */
+        const TARGET_SCORE = 4;
+        let gameState = {
+            playerCount: 3,
+            players: [],
+            activeTurnIndex: 0,
+            round: 1,
+            selectedIndices: [],
+            selectedTargetOpponent: null,
+            finishedOrder: [], // Players who emptied hand in current round
+            isGameOver: false,
+            roundEnding: false
+        };
+
+        // Standard pairs database for cards
+        const CARD_PAIRS = [
+            [1,5], [1,6], [1,7], [1,8], [1,9], [1,10],
+            [2,5], [2,6], [2,7], [2,8], [2,9], [2,10],
+            [3,5], [3,6], [3,7], [3,8], [3,9], [3,10],
+            [4,5], [4,6], [4,7], [4,8], [4,9], [4,10],
+            [5,1], [5,2], [5,3], [5,4], [5,8], [5,9],
+            [6,1], [6,2], [6,3], [6,4], [6,8], [6,10],
+            [7,1], [7,2], [7,3], [8,1], [8,2], [8,3]
+        ];
+
+        class Card {
+            constructor(id, valTop, valBottom) {
+                this.id = id;
+                this.valTop = valTop;
+                this.valBottom = valBottom;
+                this.isUpsideDown = false; // false = top active, true = bottom active
+            }
+
+            getActiveValue() {
+                return this.isUpsideDown ? this.valBottom : this.valTop;
+            }
+
+            getInactiveValue() {
+                return this.isUpsideDown ? this.valTop : this.valBottom;
+            }
+
+            rotate180() {
+                this.isUpsideDown = !this.isUpsideDown;
+            }
+        }
+
+        /* Initialize / Reset Game */
+        function resetGame(pCount = 3) {
+            gameState.playerCount = pCount;
+            gameState.round = 1;
+            gameState.isGameOver = false;
+            gameState.players = [];
+
+            const names = ["你 (玩家)", "AI 阿卡", "AI 貝塔", "AI 伽瑪"];
+            const isAI = [false, true, true, true];
+
+            for (let i = 0; i < pCount; i++) {
+                gameState.players.push({
+                    id: i,
+                    name: names[i],
+                    isAI: isAI[i],
+                    hand: [],
+                    tableSet: null, // Cards sitting in front on table
+                    score: 0,
+                    roundBonus: 0,
+                    hasFinished: false
+                });
+            }
+
+            document.getElementById('target-score-display').innerText = TARGET_SCORE;
+            document.getElementById('player-count-badge').innerText = `${pCount}人局`;
+            startNewRound();
+        }
+
+        /* Start New Round */
+        function startNewRound() {
+            gameState.roundEnding = false;
+            gameState.isGameOver = false;
+            gameState.finishedOrder = [];
+            
+            // Reset player hands & status
+            gameState.players.forEach(p => {
+                p.hand = [];
+                p.tableSet = null;
+                p.hasFinished = false;
+                p.roundBonus = 0;
+            });
+
+            // Create and shuffle deck
+            let cardIdCounter = 1;
+            let deck = CARD_PAIRS.map(pair => new Card(cardIdCounter++, pair[0], pair[1]));
+            deck.sort(() => Math.random() - 0.5);
+
+            // Deal cards (8 cards each for 3-4 players, 10 for 2 players)
+            const cardsPerPlayer = gameState.playerCount === 2 ? 10 : 8;
+            for (let i = 0; i < cardsPerPlayer; i++) {
+                for (let p = 0; p < gameState.playerCount; p++) {
+                    if (deck.length > 0) {
+                        gameState.players[p].hand.push(deck.pop());
+                    }
+                }
+            }
+
+            // Find starting player holding lowest value card
+            let startPlayer = 0;
+            let lowestVal = 99;
+            gameState.players.forEach((p, idx) => {
+                p.hand.forEach(card => {
+                    if (card.getActiveValue() < lowestVal) {
+                        lowestVal = card.getActiveValue();
+                        startPlayer = idx;
+                    }
+                });
+            });
+
+            gameState.activeTurnIndex = startPlayer;
+            gameState.selectedIndices = [];
+            gameState.selectedTargetOpponent = null;
+
+            logMessage(`🎲 第 ${gameState.round} 輪開始！所有玩家獲得 ${cardsPerPlayer} 張首牌。`, 'info');
+            logMessage(`👉 由持有最低牌 [${lowestVal}] 的【${gameState.players[startPlayer].name}】先行開始！`, 'highlight');
+
+            document.getElementById('round-num-display').innerText = gameState.round;
+            Sound.play('card');
+            updateUI();
+            
+            // If AI starts
+            if (gameState.players[gameState.activeTurnIndex].isAI) {
+                setTimeout(processAITurn, 1000);
+            }
+        }
+
+        /* ==========================================================================
+           TURN FLOW & START OF TURN DISCARD
+           ========================================================================== */
+        function advanceTurn() {
+            if (gameState.roundEnding || gameState.isGameOver) return;
+
+            // Check if round should end (2 players finished OR 1 active unfinished player remaining)
+            const activeUnfinished = gameState.players.filter(p => !p.hasFinished);
+            
+            if (gameState.finishedOrder.length >= 2 || activeUnfinished.length <= 1) {
+                endRound();
+                return;
+            }
+
+            // Find next player index
+            let nextIndex = (gameState.activeTurnIndex + 1) % gameState.playerCount;
+            let loops = 0;
+
+            while (loops < gameState.playerCount) {
+                const candidate = gameState.players[nextIndex];
+
+                if (candidate.hasFinished) {
+                    // If candidate finished but still has tableSet that survived until turn, safely discard it!
+                    if (candidate.tableSet && candidate.tableSet.length > 0) {
+                        logMessage(`🛡️ 【${candidate.name}】 面前的置牌安全存活至下一回合，已正式棄置！`, 'neutral');
+                        candidate.tableSet = null;
+                    }
+                    nextIndex = (nextIndex + 1) % gameState.playerCount;
+                    loops++;
+                } else {
+                    break; // Found active unfinished player!
+                }
+            }
+
+            if (loops >= gameState.playerCount) {
+                endRound();
+                return;
+            }
+
+            gameState.activeTurnIndex = nextIndex;
+            gameState.selectedIndices = [];
+            gameState.selectedTargetOpponent = null;
+
+            const activePlayer = gameState.players[nextIndex];
+
+            // START OF TURN STEP: Discard cards in front of player permanently
+            if (activePlayer.tableSet && activePlayer.tableSet.length > 0) {
+                const count = activePlayer.tableSet.length;
+                const val = activePlayer.tableSet[0].getActiveValue();
+                activePlayer.tableSet = null;
+                logMessage(`🧹 【${activePlayer.name}】 上回合留在面前的 ${count}張 [${val}] 已安全棄置！`, 'neutral');
+            }
+
+            updateUI();
+
+            if (activePlayer.isAI && !activePlayer.hasFinished) {
+                setTimeout(processAITurn, 1200);
+            }
+        }
+
+        /* Check if player emptied hand */
+        function checkPlayerHandEmpty(player) {
+            if (player.hand.length === 0 && !player.hasFinished) {
+                player.hasFinished = true;
+                gameState.finishedOrder.push(player.id);
+                
+                if (gameState.finishedOrder.length === 1) {
+                    player.roundBonus = 2;
+                    player.score += 2;
+                    logMessage(`🎉 【${player.name}】 率先出完手牌！預計獲得 2 分！`, 'win');
+                    Sound.play('win');
+                } else if (gameState.finishedOrder.length === 2) {
+                    player.roundBonus = 1;
+                    player.score += 1;
+                    logMessage(`🥈 【${player.name}】 第二位出完手牌！獲得 1 分！`, 'win');
+                    Sound.play('win');
+                }
+            }
+        }
+
+        /* End Round Routine */
+        function endRound() {
+            gameState.roundEnding = true;
+
+            // Check if any player won the overall match
+            let topWinner = gameState.players.reduce((prev, current) => (prev.score > current.score) ? prev : current);
+            if (topWinner.score >= TARGET_SCORE) {
+                gameState.isGameOver = true;
+            }
+
+            updateUI();
+
+            setTimeout(() => {
+                const modal = document.getElementById('game-over-modal');
+                const title = document.getElementById('modal-title');
+                const sub = document.getElementById('modal-subtitle');
+                const summary = document.getElementById('modal-score-summary');
+                const nextBtn = document.getElementById('modal-next-btn');
+
+                if (gameState.isGameOver) {
+                    title.innerText = `🏆 遊戲總冠軍！【${topWinner.name}】 獲勝！`;
+                    sub.innerText = `達成 ${TARGET_SCORE} 分勝分目標！`;
+                    nextBtn.innerText = "重新開局";
+                } else {
+                    title.innerText = `🏁 第 ${gameState.round} 輪結算`;
+                    sub.innerText = `目前積分排名：`;
+                    nextBtn.innerText = "進入下一輪";
+                }
+
+                let html = '';
+                [...gameState.players].sort((a,b) => b.score - a.score).forEach((p, rank) => {
+                    const badge = rank === 0 ? '👑 領先' : `#${rank+1}`;
+                    html += `
+                        <div class="flex items-center justify-between p-2 rounded-lg bg-gray-900 border border-gray-700">
+                            <span class="font-bold ${p.id === 0 ? 'text-emerald-400' : 'text-gray-200'}">${badge} ${p.name}</span>
+                            <span class="font-black text-amber-400">${p.score} 分</span>
+                        </div>
+                    `;
+                });
+                summary.innerHTML = html;
+                modal.classList.remove('hidden');
+            }, 800);
+        }
+
+        function nextRoundOrReset() {
+            document.getElementById('game-over-modal').classList.add('hidden');
+            if (gameState.isGameOver) {
+                resetGame(gameState.playerCount);
+            } else {
+                gameState.round++;
+                startNewRound();
+            }
+        }
+
+        /* ==========================================================================
+           FOUR CORE PLAYER ACTIONS & OVERTHROW LOGIC
+           ========================================================================== */
+
+        /* Core Rule Logic: Resolve Overthrow when a new set is formed or expanded */
+        function resolveOverthrow(playedByPlayerId, numCards, valNum) {
+            let overthrownAny = false;
+
+            gameState.players.forEach(p => {
+                // Check if opponent has set of same count and lower value
+                if (p.id !== playedByPlayerId && p.tableSet && p.tableSet.length === numCards) {
+                    const existingVal = p.tableSet[0].getActiveValue();
+                    if (valNum > existingVal) {
+                        // Overthrow opponent set!
+                        overthrownAny = true;
+                        const stolenCards = p.tableSet;
+                        p.tableSet = null;
+
+                        // Rotate all overthrown cards 180° and return to opponent's hand
+                        stolenCards.forEach(card => {
+                            card.rotate180();
+                            p.hand.push(card);
+                        });
+
+                        // CRITICAL RE-ENTRY FIX: If player was previously marked finished, UN-FINISH THEM!
+                        if (p.hasFinished) {
+                            p.hasFinished = false;
+                            gameState.isGameOver = false; // Reset game over guard
+                            const fIdx = gameState.finishedOrder.indexOf(p.id);
+                            if (fIdx !== -1) {
+                                gameState.finishedOrder.splice(fIdx, 1);
+                            }
+                            if (p.roundBonus) {
+                                p.score = Math.max(0, p.score - p.roundBonus);
+                                p.roundBonus = 0;
+                            }
+                            logMessage(`⚠️ 【${p.name}】 的置牌被壓制擊飛！扣回預加分，【重新回到對局中】！`, 'warning');
+                            if (p.id === 0) showToast("⚠️ 你的置牌被壓制擊飛返回手牌，你已重回對局！");
+                        }
+
+                        logMessage(`💥 【${gameState.players[playedByPlayerId].name}】 打出 ${numCards}張 [${valNum}] 擊飛了 【${p.name}】 的 ${numCards}張 [${existingVal}]！`, 'attack');
+                        logMessage(`🔄 【${p.name}】 被迫將那 ${numCards} 張牌「翻轉 180°」收回手牌！`, 'warning');
+                        Sound.play('attack');
+                    }
+                }
+            });
+
+            return overthrownAny;
+        }
+
+        /* ACTION 1: Play Set (打出組合) */
+        function executePlaySet(playerId, cardIndices) {
+            const player = gameState.players[playerId];
+            if (cardIndices.length === 0) return false;
+
+            // Verify all selected cards have same active value
+            const firstVal = player.hand[cardIndices[0]].getActiveValue();
+            const isValidSet = cardIndices.every(idx => player.hand[idx].getActiveValue() === firstVal);
+            if (!isValidSet) {
+                if (!player.isAI) showToast("打出的卡牌必須具有相同的有效數值！");
+                return false;
+            }
+
+            const count = cardIndices.length;
+
+            // Rule check: Must be strictly higher than any opponent's set of equal card count
+            let conflict = false;
+            gameState.players.forEach(p => {
+                if (p.id !== playerId && p.tableSet && p.tableSet.length === count) {
+                    if (firstVal <= p.tableSet[0].getActiveValue()) {
+                        conflict = true;
+                    }
+                }
+            });
+
+            if (conflict) {
+                if (!player.isAI) showToast(`場上已有相同張數(${count}張)的組合，你打出的數值 [${firstVal}] 必須嚴格大於對方！`);
+                return false;
+            }
+
+            // Extract cards from hand
+            cardIndices.sort((a,b) => b - a); // Sort descending to splice cleanly
+            const playedCards = [];
+            cardIndices.forEach(idx => {
+                playedCards.push(player.hand.splice(idx, 1)[0]);
+            });
+
+            // Set onto player's table area
+            player.tableSet = playedCards;
+            logMessage(`🃏 【${player.name}】 在面前打出了 ${count} 張 [${firstVal}]！`, 'action');
+            Sound.play('card');
+
+            // Resolve overthrow of weaker sets
+            resolveOverthrow(playerId, count, firstVal);
+
+            // Check if player emptied hand
+            checkPlayerHandEmpty(player);
+
+            advanceTurn();
+            return true;
+        }
+
+        /* ACTION 2: Add 1 Card to Opponent Set (加入對手組合) */
+        function executeAddCard(playerId, cardIndex, targetOpponentId) {
+            const player = gameState.players[playerId];
+            const opponent = gameState.players[targetOpponentId];
+
+            if (!opponent || !opponent.tableSet || opponent.tableSet.length === 0) {
+                if (!player.isAI) showToast("目標對手面前沒有可加入的組合！");
+                return false;
+            }
+
+            const card = player.hand[cardIndex];
+            const targetVal = opponent.tableSet[0].getActiveValue();
+
+            if (card.getActiveValue() !== targetVal) {
+                if (!player.isAI) showToast(`手牌數值 [${card.getActiveValue()}] 與目標對手置牌 [${targetVal}] 不相符！`);
+                return false;
+            }
+
+            // Check if expanding this set causes conflict with third player
+            const newCount = opponent.tableSet.length + 1;
+            let conflict = false;
+            gameState.players.forEach(p => {
+                if (p.id !== targetOpponentId && p.tableSet && p.tableSet.length === newCount) {
+                    if (targetVal <= p.tableSet[0].getActiveValue()) {
+                        conflict = true;
+                    }
+                }
+            });
+
+            if (conflict) {
+                if (!player.isAI) showToast(`加入後變為 ${newCount}張 [${targetVal}]，數值無法超越場上其他同張數組合！`);
+                return false;
+            }
+
+            // Remove card from player hand and push to opponent set
+            player.hand.splice(cardIndex, 1);
+            opponent.tableSet.push(card);
+
+            logMessage(`➕ 【${player.name}】 往 【${opponent.name}】 面前的組合加入了一張 [${targetVal}]！`, 'action');
+            Sound.play('card');
+
+            // Resolve overthrow against other opponents of this new size
+            resolveOverthrow(targetOpponentId, newCount, targetVal);
+
+            checkPlayerHandEmpty(player);
+            advanceTurn();
+            return true;
+        }
+
+        /* ACTION 3: Steal Opponent Set (強奪組合) */
+        function executeStealSet(playerId, targetOpponentId) {
+            const player = gameState.players[playerId];
+            const opponent = gameState.players[targetOpponentId];
+
+            if (!opponent || !opponent.tableSet || opponent.tableSet.length === 0) {
+                if (!player.isAI) showToast("目標對手面前沒有可強奪的組合！");
+                return false;
+            }
+
+            const stolenSet = opponent.tableSet;
+            const count = stolenSet.length;
+            const origVal = stolenSet[0].getActiveValue();
+            opponent.tableSet = null;
+
+            // Rotate each card 180° and add to player hand
+            stolenSet.forEach(card => {
+                card.rotate180();
+                player.hand.push(card);
+            });
+
+            // If player stealing was marked finished, unfinish them
+            if (player.hasFinished) {
+                player.hasFinished = false;
+                gameState.isGameOver = false;
+                const fIdx = gameState.finishedOrder.indexOf(player.id);
+                if (fIdx !== -1) gameState.finishedOrder.splice(fIdx, 1);
+                if (player.roundBonus) {
+                    player.score = Math.max(0, player.score - player.roundBonus);
+                    player.roundBonus = 0;
+                }
+            }
+
+            logMessage(`🧲 【${player.name}】 強奪了 【${opponent.name}】 面前的 ${count}張 [${origVal}]！`, 'action');
+            logMessage(`🔄 將搶到的卡牌全數翻轉 180° 後加入手牌！`, 'warning');
+            Sound.play('flip');
+
+            advanceTurn();
+            return true;
+        }
+
+        /* ACTION 4: Rotate Entire Hand 180° (翻轉全牌) */
+        function executeFlipHand(playerId) {
+            const player = gameState.players[playerId];
+            if (player.hand.length === 0) return false;
+
+            player.hand.forEach(card => card.rotate180());
+
+            logMessage(`🔄 【${player.name}】 執行了「翻轉全牌」，整手卡牌全部旋轉 180°！`, 'action');
+            Sound.play('flip');
+
+            advanceTurn();
+            return true;
+        }
+
+        /* ==========================================================================
+           HUMAN INTERACTION CONTROLLER & SMART TARGET SELECTION
+           ========================================================================== */
+        function toggleSelectCard(index) {
+            if (gameState.players[gameState.activeTurnIndex].isAI) return;
+
+            const pos = gameState.selectedIndices.indexOf(index);
+            if (pos >= 0) {
+                gameState.selectedIndices.splice(pos, 1);
+            } else {
+                gameState.selectedIndices.push(index);
+            }
+
+            // Smart Auto-Target Opponent when 1 card is selected
+            if (gameState.selectedIndices.length === 1) {
+                const cardVal = gameState.players[0].hand[gameState.selectedIndices[0]].getActiveValue();
+                const matchOpp = gameState.players.find(p => p.id !== 0 && p.tableSet && p.tableSet[0].getActiveValue() === cardVal);
+                if (matchOpp) {
+                    gameState.selectedTargetOpponent = matchOpp.id;
+                }
+            }
+
+            updateUI();
+        }
+
+        function shiftCard(index, direction, e) {
+            e.stopPropagation();
+            const hand = gameState.players[0].hand;
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= hand.length) return;
+
+            // Swap positions
+            const temp = hand[index];
+            hand[index] = hand[targetIndex];
+            hand[targetIndex] = temp;
+
+            gameState.selectedIndices = [];
+            updateUI();
+        }
+
+        function selectOpponentTarget(opponentId) {
+            if (gameState.players[gameState.activeTurnIndex].isAI) return;
+            if (gameState.selectedTargetOpponent === opponentId) {
+                gameState.selectedTargetOpponent = null; // Toggle deselect
+            } else {
+                gameState.selectedTargetOpponent = opponentId;
+            }
+            updateUI();
+        }
+
+        /* Human Action Button Handlers */
+        function handleActionPlaySet() {
+            if (gameState.activeTurnIndex !== 0) return;
+            if (gameState.selectedIndices.length === 0) {
+                showToast("請先點擊選擇欲打出的手牌！");
+                return;
+            }
+            executePlaySet(0, [...gameState.selectedIndices]);
+        }
+
+        function handleActionAddCard() {
+            if (gameState.activeTurnIndex !== 0) return;
+
+            if (gameState.selectedIndices.length !== 1) {
+                showToast("加入對手行動必須剛好選擇 1 張手牌！");
+                return;
+            }
+
+            const cardVal = gameState.players[0].hand[gameState.selectedIndices[0]].getActiveValue();
+
+            // Find valid target opponents
+            const validOpps = gameState.players.filter(p => p.id !== 0 && p.tableSet && p.tableSet[0].getActiveValue() === cardVal);
+
+            if (validOpps.length === 0) {
+                showToast(`場上沒有對手放置了數值相符 [${cardVal}] 的置牌！`);
+                return;
+            }
+
+            let targetId = gameState.selectedTargetOpponent;
+            if (targetId === null || !validOpps.some(p => p.id === targetId)) {
+                targetId = validOpps[0].id; // Auto select first valid opponent
+            }
+
+            executeAddCard(0, gameState.selectedIndices[0], targetId);
+        }
+
+        function handleActionStealSet() {
+            if (gameState.activeTurnIndex !== 0) return;
+
+            const oppsWithCards = gameState.players.filter(p => p.id !== 0 && p.tableSet && p.tableSet.length > 0);
+
+            if (oppsWithCards.length === 0) {
+                showToast("目前沒有對手在面前放置組合可供強奪！");
+                return;
+            }
+
+            let targetId = gameState.selectedTargetOpponent;
+            if (targetId === null || !oppsWithCards.some(p => p.id === targetId)) {
+                targetId = oppsWithCards[0].id; // Auto select first available
+            }
+
+            executeStealSet(0, targetId);
+        }
+
+        function handleActionFlipHand() {
+            if (gameState.activeTurnIndex !== 0) return;
+            executeFlipHand(0);
+        }
+
+        /* ==========================================================================
+           SMART AI AGENT DECISION ENGINE
+           ========================================================================== */
+        function processAITurn() {
+            const aiId = gameState.activeTurnIndex;
+            const ai = gameState.players[aiId];
+            if (!ai || !ai.isAI || ai.hasFinished) return;
+
+            // Group AI hand cards by active value
+            const handGroups = {};
+            ai.hand.forEach((card, index) => {
+                const val = card.getActiveValue();
+                if (!handGroups[val]) handGroups[val] = [];
+                handGroups[val].push(index);
+            });
+
+            // 1. Try to empty hand
+            for (let val in handGroups) {
+                const indices = handGroups[val];
+                if (indices.length === ai.hand.length) {
+                    if (executePlaySet(aiId, indices)) return;
+                }
+            }
+
+            // 2. Try playing a set that overthrows opponent or plays pairs/triples
+            const sortedGroupKeys = Object.keys(handGroups).sort((a,b) => b - a); // Higher values first
+            for (let val of sortedGroupKeys) {
+                const indices = handGroups[val];
+                if (indices.length >= 2) {
+                    if (executePlaySet(aiId, indices)) return;
+                }
+            }
+
+            // 3. Try Stealing Opponent Set if stealing gives useful cards
+            for (let opp of gameState.players) {
+                if (opp.id !== aiId && opp.tableSet && opp.tableSet.length >= 2) {
+                    if (executeStealSet(aiId, opp.id)) return;
+                }
+            }
+
+            // 4. Try Add Card to Opponent
+            for (let cardIdx = 0; cardIdx < ai.hand.length; cardIdx++) {
+                const cVal = ai.hand[cardIdx].getActiveValue();
+                for (let opp of gameState.players) {
+                    if (opp.id !== aiId && opp.tableSet && opp.tableSet[0].getActiveValue() === cVal) {
+                        if (executeAddCard(aiId, cardIdx, opp.id)) return;
+                    }
+                }
+            }
+
+            // 5. Try single high card play
+            for (let val of sortedGroupKeys) {
+                const indices = handGroups[val];
+                if (executePlaySet(aiId, [indices[0]])) return;
+            }
+
+            // 6. Fallback: Rotate Hand 180°
+            executeFlipHand(aiId);
+        }
+
+        /* ==========================================================================
+           UI RENDER ENGINE & VISUAL EFFECTS
+           ========================================================================== */
+        function updateUI() {
+            renderSeats();
+            renderHand();
+            renderScoreboard();
+            updateControls();
+        }
+
+        function renderSeats() {
+            const container = document.getElementById('ai-seats-container');
+            container.innerHTML = '';
+
+            const humanHand = gameState.players[0].hand;
+            const selected1Val = (gameState.selectedIndices.length === 1 && humanHand[gameState.selectedIndices[0]])
+                ? humanHand[gameState.selectedIndices[0]].getActiveValue() : null;
+
+            gameState.players.forEach((p, idx) => {
+                if (idx === 0) {
+                    // Render Human seat state
+                    document.getElementById('p0-name').innerText = p.name;
+                    document.getElementById('p0-hand-count').innerText = p.hand.length;
+                    document.getElementById('p0-score-count').innerText = p.score;
+                    
+                    const isTurn = gameState.activeTurnIndex === 0 && !p.hasFinished;
+                    document.getElementById('p0-turn-tag').className = isTurn 
+                        ? "text-xs bg-amber-400 text-gray-950 px-2 py-0.5 rounded-full font-bold ml-2 animate-pulse"
+                        : "hidden";
+
+                    const tableBox = document.getElementById('p0-table-set');
+                    if (p.tableSet && p.tableSet.length > 0) {
+                        tableBox.innerHTML = p.tableSet.map(c => renderMiniCardHTML(c)).join('');
+                    } else {
+                        tableBox.innerHTML = `<span class="text-xs text-gray-500 italic">目前無置牌</span>`;
+                    }
+                    return;
+                }
+
+                // Render AI seat
+                const isTurn = gameState.activeTurnIndex === idx && !p.hasFinished;
+                const isSelected = gameState.selectedTargetOpponent === idx;
+
+                const hasTableCards = p.tableSet && p.tableSet.length > 0;
+                const canAddMatch = hasTableCards && selected1Val !== null && p.tableSet[0].getActiveValue() === selected1Val;
+
+                const seatDiv = document.createElement('div');
+                seatDiv.className = `bg-gray-900/90 backdrop-blur rounded-2xl p-2.5 border-2 transition-all cursor-pointer relative ${
+                    isTurn ? 'border-amber-400 ring-2 ring-amber-400/40' : 
+                    isSelected ? 'border-sky-400 ring-2 ring-sky-400/50' : 
+                    canAddMatch ? 'border-emerald-400 ring-2 ring-emerald-400/40 animate-pulse' : 'border-gray-800 hover:border-gray-700'
+                }`;
+                seatDiv.onclick = () => selectOpponentTarget(idx);
+
+                let badgeHTML = '';
+                if (canAddMatch) {
+                    badgeHTML = `<span class="absolute -top-2 right-2 bg-emerald-500 text-gray-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow animate-bounce">➕ 可加入</span>`;
+                } else if (hasTableCards) {
+                    badgeHTML = `<span class="absolute -top-2 right-2 bg-amber-500 text-gray-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow">🎯 可強奪</span>`;
+                }
+
+                let cardsTableHTML = `<span class="text-[11px] text-gray-500 italic">面前無牌</span>`;
+                if (hasTableCards) {
+                    cardsTableHTML = p.tableSet.map(c => renderMiniCardHTML(c)).join('');
+                }
+
+                seatDiv.innerHTML = `
+                    ${badgeHTML}
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-full bg-indigo-600 text-white font-black text-xs flex items-center justify-center">
+                                P${idx+1}
+                            </div>
+                            <div>
+                                <div class="font-bold text-xs text-gray-200 flex items-center gap-1">
+                                    <span>${p.name}</span>
+                                    ${isTurn ? '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>' : ''}
+                                </div>
+                                <div class="text-[10px] text-gray-400">手牌: <strong class="text-amber-400">${p.hand.length}</strong> 張</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-emerald-400">${p.score} 分</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-950/60 rounded-xl p-1.5 min-h-[50px] border border-gray-800 flex items-center justify-center gap-1">
+                        ${cardsTableHTML}
+                    </div>
+                `;
+                container.appendChild(seatDiv);
+            });
+        }
+
+        function renderMiniCardHTML(card) {
+            const val = card.getActiveValue();
+            let colorClass = val <= 3 ? 'text-sky-400 border-sky-500' : val <= 7 ? 'text-amber-400 border-amber-500' : 'text-rose-400 border-rose-500';
+            return `
+                <div class="bg-gray-900 border ${colorClass} rounded-lg px-2 py-1 font-black text-xs flex items-center gap-1 shadow">
+                    <span>${val}</span>
+                    <i class="fa-solid fa-arrows-rotate text-[8px] opacity-60"></i>
+                </div>
+            `;
+        }
+
+        function renderHand() {
+            const wrapper = document.getElementById('hand-cards-wrapper');
+            wrapper.innerHTML = '';
+
+            const human = gameState.players[0];
+            if (!human || human.hand.length === 0) {
+                wrapper.innerHTML = `<div class="text-xs text-gray-500 italic py-4">手牌已清空！正在等待對局結束...</div>`;
+                return;
+            }
+
+            human.hand.forEach((card, idx) => {
+                const isSelected = gameState.selectedIndices.includes(idx);
+                const topVal = card.getActiveValue();
+                const btmVal = card.getInactiveValue();
+
+                let valTheme = topVal <= 3 ? 'val-low' : topVal <= 7 ? 'val-mid' : 'val-high';
+                let topColor = topVal <= 3 ? 'text-sky-500' : topVal <= 7 ? 'text-amber-500' : 'text-rose-500';
+
+                const cardEl = document.createElement('div');
+                cardEl.className = `card-item flex-shrink-0 w-20 sm:w-24 h-28 sm:h-32 bg-cardBg rounded-xl p-1.5 flex flex-col justify-between shadow-lg cursor-pointer border-2 relative ${valTheme} ${
+                    isSelected ? 'ring-4 ring-amber-400 -translate-y-2 border-amber-400' : 'border-gray-200 hover:-translate-y-1'
+                }`;
+
+                cardEl.onclick = () => toggleSelectCard(idx);
+
+                cardEl.innerHTML = `
+                    <!-- Top Active Number -->
+                    <div class="flex items-center justify-between">
+                        <span class="text-lg sm:text-2xl font-black ${topColor} leading-none">${topVal}</span>
+                        <span class="text-[9px] bg-gray-100 text-gray-600 px-1 rounded font-bold">有效</span>
+                    </div>
+
+                    <!-- Center Direction Indicator -->
+                    <div class="text-center text-gray-300 my-auto">
+                        <i class="fa-solid fa-arrows-up-down text-xs"></i>
+                    </div>
+
+                    <!-- Bottom Inactive Inverted Number -->
+                    <div class="flex items-center justify-between opacity-40 rotate-180">
+                        <span class="text-sm font-bold text-gray-800 leading-none">${btmVal}</span>
+                        <span class="text-[8px] text-gray-500">翻轉</span>
+                    </div>
+
+                    <!-- Left / Right Shift Controls -->
+                    <div class="absolute -bottom-2 left-0 right-0 flex justify-between px-1 pointer-events-auto">
+                        <button onclick="shiftCard(${idx}, -1, event)" class="w-5 h-5 bg-gray-800 hover:bg-gray-700 text-white text-[9px] rounded-full flex items-center justify-center shadow" title="向左移">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <button onclick="shiftCard(${idx}, 1, event)" class="w-5 h-5 bg-gray-800 hover:bg-gray-700 text-white text-[9px] rounded-full flex items-center justify-center shadow" title="向右移">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                `;
+
+                wrapper.appendChild(cardEl);
+            });
+        }
+
+        function renderScoreboard() {
+            const list = document.getElementById('scoreboard-list');
+            list.innerHTML = '';
+
+            gameState.players.forEach((p, idx) => {
+                const isTurn = gameState.activeTurnIndex === idx && !p.hasFinished;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-2.5 py-1.5 rounded-xl border text-xs ${
+                    isTurn ? 'bg-amber-500/10 border-amber-500/50' : 'bg-gray-800/60 border-gray-700/50'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full ${idx === 0 ? 'bg-emerald-500' : 'bg-indigo-600'} text-white font-bold text-[10px] flex items-center justify-center">
+                            P${idx+1}
+                        </span>
+                        <span class="font-bold text-gray-200">${p.name}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-400 text-[11px]">${p.hand.length}張手牌</span>
+                        <span class="font-black text-amber-400 text-sm">${p.score}分</span>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function updateControls() {
+            const human = gameState.players[0];
+            const isHumanTurn = gameState.activeTurnIndex === 0 && (!human || !human.hasFinished);
+            const selectedCount = gameState.selectedIndices.length;
+
+            const oppsWithCards = gameState.players.filter(p => p.id !== 0 && p.tableSet && p.tableSet.length > 0);
+
+            // Add Card availability check
+            let canAdd = false;
+            if (isHumanTurn && selectedCount === 1) {
+                const cardVal = human.hand[gameState.selectedIndices[0]].getActiveValue();
+                canAdd = gameState.players.some(p => p.id !== 0 && p.tableSet && p.tableSet[0].getActiveValue() === cardVal);
+            }
+
+            document.getElementById('btn-play-set').disabled = !isHumanTurn || selectedCount === 0;
+            document.getElementById('btn-add-card').disabled = !isHumanTurn || selectedCount !== 1 || !canAdd;
+            document.getElementById('btn-steal-set').disabled = !isHumanTurn || oppsWithCards.length === 0;
+            document.getElementById('btn-flip-hand').disabled = !isHumanTurn;
+
+            const hint = document.getElementById('action-hint');
+            if (!isHumanTurn) {
+                hint.innerHTML = `<i class="fa-solid fa-spinner animate-spin text-amber-400"></i> <span>等待其他玩家行動中...</span>`;
+            } else if (selectedCount > 0) {
+                hint.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i> <span>已選擇 ${selectedCount} 張卡牌</span>`;
+            } else if (oppsWithCards.length > 0) {
+                hint.innerHTML = `<i class="fa-solid fa-bullseye text-amber-400"></i> <span>點擊可強奪的對手或點擊手牌出牌</span>`;
+            } else {
+                hint.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i> <span>請選擇手牌或點擊行動按鈕</span>`;
+            }
+        }
+
+        /* ==========================================================================
+           LOGGING & MODAL HELPERS
+           ========================================================================== */
+        function logMessage(text, style = 'neutral') {
+            const logBox = document.getElementById('game-log');
+            const entry = document.createElement('div');
+
+            let colorClass = 'text-gray-300 border-gray-800';
+            if (style === 'action') colorClass = 'text-sky-300 border-sky-800/60 bg-sky-950/20';
+            if (style === 'attack') colorClass = 'text-rose-300 border-rose-800/60 bg-rose-950/30 font-semibold';
+            if (style === 'warning') colorClass = 'text-amber-300 border-amber-800/60 bg-amber-950/30 font-bold';
+            if (style === 'win') colorClass = 'text-emerald-300 border-emerald-800/60 bg-emerald-950/30 font-bold';
+            if (style === 'highlight') colorClass = 'text-amber-400 border-amber-500/40 bg-amber-950/40 font-bold';
+
+            entry.className = `p-2 rounded-lg border text-[11px] leading-relaxed ${colorClass}`;
+            entry.innerHTML = text;
+
+            logBox.appendChild(entry);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('game-log').innerHTML = '';
+        }
+
+        function openRulesModal() {
+            document.getElementById('rules-modal').classList.remove('hidden');
+        }
+
+        function closeRulesModal() {
+            document.getElementById('rules-modal').classList.add('hidden');
+        }
+
+        // Initialize on Load
+        window.onload = function() {
+            resetGame(3);
+        };
+    </script>
+</body>
+</html>
