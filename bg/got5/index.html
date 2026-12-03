@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>五猜缤纷 · Got Five! 逻辑推理桌游</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --c1: #ef4444; --c1-bg: #fef2f2; --c1-bd: #fecaca;
+      --c2: #f97316; --c2-bg: #fff7ed; --c2-bd: #fed7aa;
+      --c3: #eab308; --c3-bg: #fefce8; --c3-bd: #fef08a;
+      --c4: #10b981; --c4-bg: #ecfdf5; --c4-bd: #a7f3d0;
+      --c5: #3b82f6; --c5-bg: #eff6ff; --c5-bd: #bfdbfe;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    button, select, input { font-family: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+
+    /* Top Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .topbar-inner {
+      max-width: 960px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dots { display: flex; gap: 4px; }
+    .brand-dot {
+      width: 12px; height: 22px; border-radius: 4px;
+    }
+    .brand-title { font-size: 16px; font-weight: 900; margin: 0; color: #0f172a; }
+    .brand-sub { font-size: 11px; color: var(--muted); margin: 0; }
+
+    .nav-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill-btn {
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 4px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { background: #f8fafc; }
+    .pill-btn.mode { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .pill-btn.room { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .pill-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Main Container */
+    .container {
+      max-width: 960px; margin: 0 auto; padding: 12px 12px 36px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+
+    .card-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Status & Speech Banner */
+    .status-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: linear-gradient(135deg, #1e1b4b, #312e81);
+      color: #fff;
+      border-radius: 16px;
+      padding: 11px 14px;
+    }
+    .turn-badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 900;
+      background: rgba(255,255,255,0.16); white-space: nowrap;
+    }
+    .turn-badge.my-turn { background: #10b981; color: #fff; }
+    .speech-text { font-size: 12.5px; color: #e0e7ff; flex: 1; min-width: 200px; }
+
+    /* Card Counter Strip */
+    .counter-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px;
+    }
+    .counter-item {
+      border-radius: 12px; padding: 6px 4px; text-align: center; border: 1px solid var(--border);
+    }
+    .counter-num { font-size: 14px; font-weight: 900; }
+    .counter-sub { font-size: 10.5px; font-weight: 700; opacity: 0.85; }
+
+    /* Opponents Multi-Player Grid */
+    .opponents-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 720px) {
+      .opponents-grid.multi-2 { grid-template-columns: repeat(2, 1fr); }
+      .opponents-grid.multi-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+    .opp-panel {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.15s, opacity 0.2s;
+    }
+    .opp-panel.active-turn {
+      border-color: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+    }
+    .opp-panel.eliminated {
+      opacity: 0.55;
+      background: #f8fafc;
+    }
+    .opp-panel .card-tile {
+      font-size: 21px;
+      border-radius: 11px;
+    }
+
+    /* Color Helpers */
+    .c-1 { background: var(--c1-bg); color: var(--c1); border-color: var(--c1-bd); }
+    .c-2 { background: var(--c2-bg); color: var(--c2); border-color: var(--c2-bd); }
+    .c-3 { background: var(--c3-bg); color: #b45309; border-color: var(--c3-bd); }
+    .c-4 { background: var(--c4-bg); color: var(--c4); border-color: var(--c4-bd); }
+    .c-5 { background: var(--c5-bg); color: var(--c5); border-color: var(--c5-bd); }
+
+    .tile-1 { background: var(--c1); color: #fff; border-color: #b91c1c; }
+    .tile-2 { background: var(--c2); color: #fff; border-color: #c2410c; }
+    .tile-3 { background: var(--c3); color: #fff; border-color: #a16207; }
+    .tile-4 { background: var(--c4); color: #fff; border-color: #047857; }
+    .tile-5 { background: var(--c5); color: #fff; border-color: #1d4ed8; }
+    .tile-hidden {
+      background: linear-gradient(145deg, #334155, #1e293b);
+      color: #f8fafc; border-color: #475569;
+    }
+
+    /* Player Hand Area */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    }
+    .section-title { font-size: 13px; font-weight: 900; color: #334155; display: flex; align-items: center; gap: 6px; }
+    .slots-row {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    }
+    .slot-col {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .card-tile {
+      width: 100%; max-width: 72px; aspect-ratio: 3 / 4;
+      border-radius: 14px; border: 3px solid transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: 900;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+      user-select: none;
+    }
+    .card-tile.selectable { cursor: pointer; }
+    .card-tile.selectable:hover { transform: translateY(-2px); }
+    .card-tile.selected {
+      transform: translateY(-4px);
+      box-shadow: 0 0 0 3px #f59e0b, 0 8px 16px rgba(245, 158, 11, 0.3);
+    }
+    .slot-tag {
+      position: absolute; top: 4px; left: 6px; font-size: 10px; font-weight: 800; opacity: 0.85;
+    }
+
+    /* Clues & Note Grid */
+    .clue-badges {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 18px;
+    }
+    .clue-pill {
+      font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 6px;
+    }
+    .clue-pos { background: #dcfce7; color: #166534; }
+    .clue-neg { background: #fee2e2; color: #991b1b; }
+
+    .note-strip {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; width: 100%; max-width: 76px;
+    }
+    .note-btn {
+      padding: 3px 0; border-radius: 5px; font-size: 10px; font-weight: 800;
+      background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+      transition: all 0.1s;
+    }
+    /* state 1: excluded (red strike), state 2: locked (green) */
+    .note-btn.st-1 { background: #fee2e2; color: #dc2626; border-color: #fca5a5; text-decoration: line-through; opacity: 0.65; }
+    .note-btn.st-2 { background: #10b981; color: #fff; border-color: #059669; }
+
+    /* Center Public Pool & Action Deck */
+    .center-board {
+      display: grid; grid-template-columns: 1fr; gap: 12px;
+    }
+    @media (min-width: 720px) {
+      .center-board { grid-template-columns: 1.1fr 1.2fr; }
+    }
+
+    .public-cards {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 52px;
+    }
+    .mini-tile {
+      width: 36px; height: 46px; border-radius: 9px; border: 2px solid transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 900;
+    }
+
+    .action-panel {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .action-row {
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    }
+    .btn-action {
+      padding: 9px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 800;
+      transition: all 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-draw { background: #0284c7; color: #fff; flex: 1; }
+    .btn-draw:hover:not(:disabled) { background: #0369a1; }
+    .btn-ask { background: #4f46e5; color: #fff; flex: 1; }
+    .btn-ask:hover:not(:disabled) { background: #4338ca; }
+    .btn-gotfive {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff; width: 100%; font-size: 14px; padding: 11px;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+    }
+    .btn-gotfive:hover:not(:disabled) { filter: brightness(1.05); }
+
+    .select-box {
+      padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1;
+      font-size: 12px; font-weight: 800; background: #f8fafc; color: #1e293b;
+    }
+
+    /* Battle Log */
+    .log-list {
+      max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+      font-size: 12px;
+    }
+    .log-item {
+      padding: 6px 10px; border-radius: 10px; background: #f8fafc; border-left: 3px solid #94a3b8;
+    }
+    .log-item.ask { border-left-color: #6366f1; background: #eef2ff; }
+    .log-item.draw { border-left-color: #0ea5e9; background: #f0f9ff; }
+    .log-item.system { border-left-color: #f59e0b; background: #fffbeb; font-weight: 700; }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 22px; max-width: 440px; width: 100%;
+      padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+    }
+    .modal-title { font-size: 17px; font-weight: 900; margin: 0; }
+    .close-btn {
+      width: 30px; height: 30px; border-radius: 50%; background: #f1f5f9;
+      font-weight: 900; color: #64748b;
+    }
+
+    .input-field {
+      width: 100%; padding: 9px 12px; border-radius: 12px; border: 1.5px solid #cbd5e1;
+      font-size: 13px; font-weight: 800; color: #0f172a;
+    }
+    .input-field:focus { outline: none; border-color: var(--primary); }
+
+    .guess-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0;
+    }
+    .guess-col {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .guess-preview {
+      width: 38px; height: 48px; border-radius: 10px; border: 2px dashed #cbd5e1;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 900; color: #94a3b8;
+    }
+    .guess-num-btn {
+      width: 100%; padding: 4px 0; border-radius: 6px; font-size: 12px; font-weight: 800;
+      background: #fff; border: 1px solid #e2e8f0; color: #334155;
+    }
+    .guess-num-btn.active { box-shadow: 0 0 0 2px #0f172a; }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-dots">
+          <span class="brand-dot" style="background:var(--c1)"></span>
+          <span class="brand-dot" style="background:var(--c2)"></span>
+          <span class="brand-dot" style="background:var(--c3)"></span>
+          <span class="brand-dot" style="background:var(--c4)"></span>
+          <span class="brand-dot" style="background:var(--c5)"></span>
+        </div>
+        <div>
+          <h1 class="brand-title">五猜缤纷 · Got Five!</h1>
+          <p id="modeSubtitle" class="brand-sub">单人推理 vs 智能AI · 定位精准猜测</p>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="onlineRoomPill" onclick="openOnlineLobbyModal()" class="pill-btn room hidden">
+          <span>🟢 房间:</span>
+          <strong id="headerRoomCode">----</strong>
+        </button>
+
+        <button onclick="cycleGameMode()" class="pill-btn mode">
+          <span id="modeIcon">🤖</span>
+          <span id="modeLabel">人机模式</span>
+        </button>
+
+        <button onclick="openRulesModal()" class="pill-btn">📖 规则</button>
+        <button onclick="handleHeaderRestart()" class="pill-btn primary">🔄 新局</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主游戏区域 -->
+  <main class="container">
+
+    <!-- 状态提示条 -->
+    <div class="status-banner">
+      <span id="turnBadge" class="turn-badge my-turn">第 1 回合 · 你的回合</span>
+      <div id="speechText" class="speech-text">游戏开始！点击双方卡牌可选中并提问，或翻开中央暗牌。</div>
+    </div>
+
+    <!-- 全局牌组剩余统计 -->
+    <section class="card-box">
+      <div class="section-header" style="margin-bottom:4px;">
+        <span class="section-title">📊 牌库总数统计（数字 1~5 各有 5 张，共 25 张）</span>
+        <span id="deckRemainLabel" style="font-size:12px;font-weight:800;color:#4f46e5;">暗牌堆剩余: 14 张</span>
+      </div>
+      <div id="counterGrid" class="counter-grid"></div>
+    </section>
+
+    <!-- 对手区域（支持 1~3 位对手明牌展示） -->
+    <section id="opponentsContainer" class="opponents-grid"></section>
+
+    <!-- 中央公共区 & 操作台 -->
+    <div class="center-board">
+      <!-- 公共明牌区 -->
+      <section class="card-box">
+        <div class="section-header">
+          <span class="section-title">🃏 中央已翻开公共牌（全局公开）</span>
+          <span id="publicCountBadge" style="font-size:11px;font-weight:800;color:#0284c7;">共 1 张</span>
+        </div>
+        <div id="publicPoolContainer" class="public-cards"></div>
+      </section>
+
+      <!-- 回合行动控制台 -->
+      <section class="card-box action-panel">
+        <div class="section-title">⚡ 回合行动（二选一，或直接终局猜牌）</div>
+        <div class="action-row">
+          <button id="btnDrawDeck" onclick="handleDrawDeck()" class="btn-action btn-draw">
+            🎴 翻开 1 张暗牌
+          </button>
+        </div>
+        <div class="action-row">
+          <select id="qTypeSelect" class="select-box">
+            <option value="greater">问：我的牌是否 &gt; 对手牌？</option>
+            <option value="equal">问：我的牌是否 = 对手牌？</option>
+          </select>
+          <button id="btnAskQuestion" onclick="handleAskQuestion()" class="btn-action btn-ask" disabled>
+            💬 发起比较提问
+          </button>
+        </div>
+        <button id="btnOpenGuess" onclick="openGuessModal()" class="btn-action btn-gotfive">
+          🏆 喊出 “Got Five!”（猜出全部 5 张）
+        </button>
+      </section>
+    </div>
+
+    <!-- 己方区域（下方暗牌 + 逻辑笔记） -->
+    <section class="card-box">
+      <div class="section-header">
+        <span id="myAreaTitle" class="section-title">🕵️ 你的暗牌（#1~#5 · 点击选牌提问，下方按钮记笔记）</span>
+        <span style="font-size:11px;color:#64748b;">笔记：点1次红叉排除 / 点2次绿标锁定</span>
+      </div>
+      <div id="mySlotsRow" class="slots-row"></div>
+    </section>
+
+    <!-- 对局推理日志 -->
+    <section class="card-box">
+      <div class="section-header">
+        <span class="section-title">📜 对局情报记录</span>
+        <span style="font-size:11px;color:#64748b;">最新动态在最上方</span>
+      </div>
+      <div id="logList" class="log-list"></div>
+    </section>
+
+  </main>
+
+  <!-- 弹窗 1：双人同屏防偷看切换遮罩 -->
+  <div id="passDeviceModal" class="modal-backdrop">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:38px;margin-bottom:8px;">🙈</div>
+      <h3 id="passDeviceTitle" class="modal-title" style="margin-bottom:6px;">请将设备交给 玩家2</h3>
+      <p style="font-size:13px;color:#64748b;margin-bottom:16px;">为防止看到自己的暗牌，已隐藏当前画面。交接完成后点击下方按钮继续。</p>
+      <button onclick="confirmPassDevice()" class="btn-action btn-ask" style="width:100%;padding:12px;font-size:14px;">
+        ✅ 我已接过设备，显示我的视角
+      </button>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：宣告 Got Five! 猜牌弹窗 -->
+  <div id="guessModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">🏆 宣告 “Got Five!”</h3>
+        <button onclick="closeGuessModal()" class="close-btn">✕</button>
+      </div>
+      <p style="font-size:12px;color:#64748b;margin:0 0 8px;">
+        请依次选择你 #1 到 #5 位置上的准确数字。<strong>全部猜中立即获胜，只要错 1 张直接淘汰！</strong>
+      </p>
+      <div id="guessSlotsContainer" class="guess-grid"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button onclick="closeGuessModal()" class="btn-action" style="flex:1;background:#f1f5f9;color:#475569;">再想想</button>
+        <button id="btnSubmitGuess" onclick="submitGotFiveGuess()" class="btn-action btn-gotfive" style="flex:2;" disabled>
+          确认提交最终答案！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：终局结算弹窗 -->
+  <div id="gameOverModal" class="modal-backdrop">
+    <div class="modal-card" style="text-align:center;">
+      <div id="resultEmoji" style="font-size:44px;margin-bottom:6px;">🎉</div>
+      <h3 id="resultTitle" class="modal-title" style="font-size:20px;margin-bottom:6px;">恭喜获胜！</h3>
+      <p id="resultDesc" style="font-size:13px;color:#475569;margin-bottom:14px;"></p>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px;margin-bottom:14px;text-align:left;">
+        <div style="font-size:11px;font-weight:800;color:#64748b;margin-bottom:6px;">双方真实手牌揭晓：</div>
+        <div id="revealHandsBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <button onclick="handleModalPlayAgain()" class="btn-action btn-ask" style="width:100%;padding:12px;font-size:14px;">
+        🔄 再来一局
+      </button>
+    </div>
+  </div>
+
+  <!-- 弹窗 4：游戏规则说明 -->
+  <div id="rulesModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📖 《五猜缤纷》简化规则</h3>
+        <button onclick="closeRulesModal()" class="close-btn">✕</button>
+      </div>
+      <div style="font-size:13px;color:#334155;display:flex;flex-direction:column;gap:8px;">
+        <p style="margin:0;"><strong>1. 牌组构成：</strong>数字 <code>1、2、3、4、5</code> 各有 5 张，共计 25 张。开局每人分得 5 张（按 #1~#5 固定摆放），你<strong>看得到对手的 5 张牌，但看不到自己的 5 张牌</strong>。</p>
+        <p style="margin:0;"><strong>2. 每回合行动（二选一）：</strong></p>
+        <ul style="margin:0;padding-left:18px;">
+          <li><strong>翻开暗牌：</strong>从中央暗牌堆翻开 1 张放到公共区，缩小剩余数字概率。</li>
+          <li><strong>比较提问：</strong>选中你的 1 张暗牌和对手的 1 张明牌，询问「我的这张是否大于对手这张」或「是否等于对手这张」。</li>
+        </ul>
+        <p style="margin:0;"><strong>3. 终局胜负：</strong>当你推理出自己全部 5 个位置的准确数字时，点击<strong>喊出 “Got Five!”</strong> 提交答案。5 张全对直接获胜；若有任意 1 张猜错则直接淘汰判负！</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 5：在线 P2P 连线大厅 -->
+  <div id="onlineLobbyModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">🌐 在线 P2P 连线大厅</h3>
+        <button onclick="closeOnlineLobbyModal()" class="close-btn">✕</button>
+      </div>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="flex:1;">
+          <label style="display:block;font-size:11px;font-weight:800;color:#64748b;margin-bottom:4px;">你的对局昵称</label>
+          <input id="onlineNicknameInput" type="text" maxlength="12" class="input-field" placeholder="输入昵称" />
+        </div>
+        <div style="text-align:right;font-size:11px;">
+          <div style="color:#94a3b8;">联机引擎</div>
+          <div id="peerStatusBadge" style="font-weight:800;color:#d97706;margin-top:4px;">⏳ 加载组件中...</div>
+        </div>
+      </div>
+
+      <!-- 创建或加入 -->
+      <div id="lobbyCreateJoinView" style="display:flex;flex-direction:column;gap:10px;">
+        <button id="btnCreateRoom" onclick="createOnlineRoom()" class="btn-action btn-ask" style="width:100%;padding:12px;font-size:13.5px;">
+          ➕ 创建新房间（生成 4 位房间码）
+        </button>
+
+        <div style="text-align:center;font-size:11px;font-weight:800;color:#94a3b8;">— 或输入好友房间码加入 —</div>
+
+        <div style="display:flex;gap:6px;">
+          <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="如 A7K9" class="input-field" style="text-align:center;text-transform:uppercase;letter-spacing:2px;font-size:15px;" />
+          <button id="btnJoinRoom" onclick="joinOnlineRoom()" class="btn-action" style="background:#059669;color:#fff;padding:0 16px;white-space:nowrap;">
+            加入房间
+          </button>
+        </div>
+      </div>
+
+      <!-- 等待房间视图 -->
+      <div id="lobbyWaitingRoomView" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:14px;padding:12px;text-align:center;">
+          <div style="font-size:11px;font-weight:800;color:#4f46e5;">房间号（支持 2～4 人同时连入）</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <span id="lobbyDisplayRoomCode" style="font-size:24px;font-weight:900;letter-spacing:3px;color:#1e1b4b;">----</span>
+            <button onclick="copyRoomCode()" class="pill-btn primary">复制房号</button>
+            <button onclick="copyInviteLink()" class="pill-btn">复制链接</button>
+          </div>
+        </div>
+
+        <div id="lobbySeatsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+
+        <div style="display:flex;gap:8px;">
+          <button onclick="leaveOnlineRoom()" class="btn-action" style="background:#f1f5f9;color:#475569;">离开</button>
+          <button id="btnHostStartOnlineGame" onclick="hostStartOnlineGame()" class="btn-action btn-ask" style="flex:1;" disabled>
+            至少需要 2 名玩家加入
+          </button>
+        </div>
+      </div>
+
+      <div id="lobbyFeedbackMsg" class="hidden" style="margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;text-align:center;"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 全局游戏状态（支持 2~4 人） ====================
+    const state = {
+      mode: 'ai', // 'ai' | 'pvp' | 'online'
+      playerCount: 2,
+      playerNames: ['你', 'AI 对手'],
+      hands: [[], []],
+      eliminated: [false, false],
+      publicPool: [],
+      deck: [],
+      currentTurn: 0,
+      turnNumber: 1,
+      selectedMySlot: null,
+      selectedOppPlayer: null,
+      selectedOppSlot: null,
+      // notes[player][slot][1..5]: 0=未知, 1=排除(红叉), 2=锁定(绿标)
+      notes: [],
+      slotClues: [],
+      logs: [],
+      isGameOver: false,
+      guessSelections: [null, null, null, null, null],
+      aiCandidates: [
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5]
+      ]
+    };
+
+    // ==================== 异步无阻塞加载 PeerJS（星型多客户端架构） ====================
+    const PEER_NS_PREFIX = 'gotfive-p2p-v3-';
+    window.onlineCtx = {
+      ready: false,
+      peer: null,
+      // 房主维护多条客座连接：{ peerId, conn, seatIdx, nickname }
+      guestConns: [],
+      // 客座维护与房主的单条连接
+      hostConn: null,
+      mySeatIdx: 0,
+      nickname: '玩家_' + Math.floor(100 + Math.random() * 900),
+      roomCode: null,
+      role: null, // 'host' | 'guest'
+      connected: false,
+      roomData: null,
+      connectTimer: null
+    };
+
+    function loadPeerJsAsync() {
+      if (typeof window.Peer !== 'undefined') {
+        onPeerLibReady();
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      script.async = true;
+      script.onload = onPeerLibReady;
+      script.onerror = () => {
+        const badge = document.getElementById('peerStatusBadge');
+        if (badge) {
+          badge.style.color = '#e11d48';
+          badge.textContent = '❌ 离线/CDN受限';
+        }
+      };
+      document.head.appendChild(script);
+    }
+
+    function onPeerLibReady() {
+      window.onlineCtx.ready = true;
+      const badge = document.getElementById('peerStatusBadge');
+      if (badge) {
+        badge.style.color = '#059669';
+        badge.textContent = '🟢 P2P 引擎就绪';
+      }
+    }
+
+    // ==================== 基础发牌与初始化 ====================
+    function buildShuffledDeck(numPlayers = 2) {
+      const cards = [];
+      for (let n = 1; n <= 5; n++) {
+        for (let k = 0; k < 5; k++) cards.push(n);
+      }
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      const hands = [];
+      for (let p = 0; p < numPlayers; p++) {
+        hands.push(cards.slice(p * 5, (p + 1) * 5));
+      }
+      const offset = numPlayers * 5;
+      return {
+        hands,
+        publicPool: [cards[offset]],
+        deck: cards.slice(offset + 1)
+      };
+    }
+
+    function createEmptyNotesForPlayers(n) {
+      return Array.from({ length: n }, () =>
+        Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
+      );
+    }
+
+    function createEmptyCluesForPlayers(n) {
+      return Array.from({ length: n }, () => [[], [], [], [], []]);
+    }
+
+    function startNewGame() {
+      const numPlayers = 2;
+      const deal = buildShuffledDeck(numPlayers);
+      state.playerCount = numPlayers;
+      state.playerNames = state.mode === 'ai' ? ['你', 'AI 对手'] : ['玩家1', '玩家2'];
+      state.hands = deal.hands;
+      state.eliminated = [false, false];
+      state.publicPool = deal.publicPool;
+      state.deck = deal.deck;
+      state.currentTurn = 0;
+      state.turnNumber = 1;
+      state.selectedMySlot = null;
+      state.selectedOppPlayer = null;
+      state.selectedOppSlot = null;
+      state.isGameOver = false;
+      state.notes = createEmptyNotesForPlayers(numPlayers);
+      state.slotClues = createEmptyCluesForPlayers(numPlayers);
+      state.aiCandidates = Array.from({ length: 5 }, () => [1, 2, 3, 4, 5]);
+      state.logs = [{
+        text: `🎲 新局开始！中央翻开初始公共牌：【${deal.publicPool[0]}】`,
+        type: 'system'
+      }];
+
+      closeModal('gameOverModal');
+      closeModal('passDeviceModal');
+      pruneAiCandidatesByCounts();
+      updateSpeech(`新局开始！初始公共牌为【${deal.publicPool[0]}】，请先手行动。`);
+      renderAll();
+    }
+
+    function getLocalPlayerIndex() {
+      if (state.mode === 'ai') return 0;
+      if (state.mode === 'pvp') return state.currentTurn;
+      if (state.mode === 'online') return window.onlineCtx.mySeatIdx || 0;
+      return 0;
+    }
+
+    function isLocalTurn() {
+      if (state.isGameOver) return false;
+      const me = getLocalPlayerIndex();
+      if (state.eliminated[me]) return false;
+      if (state.mode === 'ai') return state.currentTurn === 0;
+      if (state.mode === 'pvp') return true;
+      if (state.mode === 'online') {
+        const rd = window.onlineCtx.roomData;
+        return rd && rd.status === 'playing' && state.currentTurn === me;
+      }
+      return false;
+    }
+
+    // ==================== 界面渲染逻辑 ====================
+    function renderAll() {
+      const me = getLocalPlayerIndex();
+      const myTurn = isLocalTurn();
+
+      // 顶部状态条
+      const turnBadge = document.getElementById('turnBadge');
+      if (state.isGameOver) {
+        turnBadge.textContent = '🏁 对局已结束';
+        turnBadge.className = 'turn-badge';
+      } else if (state.eliminated[me]) {
+        turnBadge.textContent = '💀 你已猜错出局（观战中）';
+        turnBadge.className = 'turn-badge';
+      } else if (myTurn) {
+        const who = state.mode === 'pvp' ? `玩家${me + 1}` : '你';
+        turnBadge.textContent = `第 ${state.turnNumber} 回合 · ${who}的回合`;
+        turnBadge.className = 'turn-badge my-turn';
+      } else {
+        const curName = state.playerNames[state.currentTurn] || `玩家${state.currentTurn + 1}`;
+        const oppName = state.mode === 'ai' ? 'AI 思考中...' : `等待 ${curName} 行动...`;
+        turnBadge.textContent = `第 ${state.turnNumber} 回合 · ${oppName}`;
+        turnBadge.className = 'turn-badge';
+      }
+
+      // 统计牌库数量（统计所有可见对手牌 + 公共牌）
+      renderCardCounters(me);
+
+      // 渲染所有对手明牌面板（1~3 位对手）
+      const oppIndices = [];
+      for (let p = 0; p < state.playerCount; p++) {
+        if (p !== me) oppIndices.push(p);
+      }
+
+      const oppContainer = document.getElementById('opponentsContainer');
+      oppContainer.className = 'opponents-grid' + (oppIndices.length > 1 ? ` multi-${oppIndices.length}` : '');
+      oppContainer.innerHTML = '';
+
+      oppIndices.forEach(oppIdx => {
+        const isTurnNow = !state.isGameOver && state.currentTurn === oppIdx;
+        const isElim = state.eliminated[oppIdx];
+        const oppName = state.playerNames[oppIdx] || `玩家${oppIdx + 1}`;
+        const isTargeted = state.selectedOppPlayer === oppIdx && state.selectedOppSlot !== null;
+
+        const panel = document.createElement('div');
+        panel.className = `opp-panel ${isTurnNow ? 'active-turn' : ''} ${isElim ? 'eliminated' : ''}`;
+
+        let statusTag = '';
+        if (isElim) statusTag = '<span style="color:#e11d48;font-weight:800;font-size:11px;">💀 已淘汰</span>';
+        else if (isTurnNow) statusTag = '<span style="color:#059669;font-weight:800;font-size:11px;">⚡ 行动中</span>';
+        else if (isTargeted) statusTag = `<span style="color:#d97706;font-weight:800;font-size:11px;">已选 #${state.selectedOppSlot + 1}</span>`;
+        else statusTag = '<span style="color:#64748b;font-size:11px;">点击选牌提问</span>';
+
+        const slotsHtml = [0, 1, 2, 3, 4].map(i => {
+          const val = (state.hands[oppIdx] && state.hands[oppIdx][i]) || 0;
+          const selected = state.selectedOppPlayer === oppIdx && state.selectedOppSlot === i;
+          return `
+            <div class="slot-col">
+              <div onclick="selectOppSlot(${oppIdx}, ${i})" class="card-tile selectable ${val ? 'tile-' + val : 'tile-hidden'} ${selected ? 'selected' : ''}">
+                <span class="slot-tag">#${i + 1}</span>
+                <span>${val || '?'}</span>
+              </div>
+              <span style="font-size:10px;font-weight:800;color:${selected ? '#d97706' : '#64748b'};">
+                ${selected ? '目标' : '#' + (i + 1)}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        panel.innerHTML = `
+          <div class="section-header" style="margin-bottom:8px;">
+            <span class="section-title" style="font-size:12.5px;">🎮 ${oppName}</span>
+            ${statusTag}
+          </div>
+          <div class="slots-row">${slotsHtml}</div>
+        `;
+        oppContainer.appendChild(panel);
+      });
+
+      // 渲染公共牌
+      document.getElementById('deckRemainLabel').textContent = `暗牌堆剩余: ${state.deck.length} 张`;
+      document.getElementById('publicCountBadge').textContent = `共 ${state.publicPool.length} 张`;
+      const pubBox = document.getElementById('publicPoolContainer');
+      pubBox.innerHTML = state.publicPool.map(n => `
+        <div class="mini-tile tile-${n}">${n}</div>
+      `).join('');
+
+      // 渲染己方暗牌与笔记
+      const myName = state.playerNames[me] || '你';
+      document.getElementById('myAreaTitle').textContent = state.eliminated[me]
+        ? `💀 ${myName} 的手牌（已出局亮牌）`
+        : `🕵️ ${myName} 的暗牌（#1~#5 · 点击选牌提问，下方按钮记笔记）`;
+
+      const myRow = document.getElementById('mySlotsRow');
+      myRow.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const realVal = (state.hands[me] && state.hands[me][i]) || 0;
+        const revealSelf = (state.isGameOver || state.eliminated[me]) && realVal;
+        const showVal = revealSelf ? realVal : '?';
+        const tileClass = revealSelf ? `tile-${realVal}` : 'tile-hidden';
+        const selected = state.selectedMySlot === i;
+        const clues = (state.slotClues[me] && state.slotClues[me][i]) || [];
+        const noteObj = (state.notes[me] && state.notes[me][i]) || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+
+        const col = document.createElement('div');
+        col.className = 'slot-col';
+        col.innerHTML = `
+          <div onclick="selectMySlot(${i})" class="card-tile selectable ${tileClass} ${selected ? 'selected' : ''}">
+            <span class="slot-tag">#${i + 1}</span>
+            <span>${showVal}</span>
+          </div>
+          <div class="clue-badges">
+            ${clues.map(c => `<span class="clue-pill ${c.type === 'pos' ? 'clue-pos' : 'clue-neg'}">${c.text}</span>`).join('')}
+          </div>
+          <div class="note-strip">
+            ${[1, 2, 3, 4, 5].map(n => `
+              <button type="button" onclick="toggleNote(${i}, ${n})" class="note-btn st-${noteObj[n]}">${n}</button>
+            `).join('')}
+          </div>
+        `;
+        myRow.appendChild(col);
+      }
+
+      // 更新行动按钮状态
+      document.getElementById('btnDrawDeck').disabled = !myTurn || state.deck.length === 0;
+      document.getElementById('btnAskQuestion').disabled =
+        !myTurn || state.selectedMySlot === null || state.selectedOppPlayer === null || state.selectedOppSlot === null;
+      document.getElementById('btnOpenGuess').disabled = !myTurn;
+
+      // 更新日志
+      const logBox = document.getElementById('logList');
+      logBox.innerHTML = state.logs.map(item => `
+        <div class="log-item ${item.type || ''}">${item.text}</div>
+      `).join('');
+    }
+
+    function renderCardCounters(me) {
+      const visibleCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      // 所有其他玩家的手牌均可见
+      for (let p = 0; p < state.playerCount; p++) {
+        if (p === me && !state.isGameOver && !state.eliminated[me]) continue;
+        (state.hands[p] || []).forEach(v => { if (visibleCounts[v] !== undefined) visibleCounts[v]++; });
+      }
+      // 公共牌可见
+      (state.publicPool || []).forEach(v => { if (visibleCounts[v] !== undefined) visibleCounts[v]++; });
+
+      const grid = document.getElementById('counterGrid');
+      grid.innerHTML = [1, 2, 3, 4, 5].map(n => {
+        const seen = visibleCounts[n];
+        const left = Math.max(0, 5 - seen);
+        return `
+          <div class="counter-item c-${n}">
+            <div class="counter-num">数字 ${n}</div>
+            <div class="counter-sub">已见 ${seen} / 剩 ${left}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSpeech(text) {
+      document.getElementById('speechText').textContent = text;
+    }
+
+    function addLog(text, type = '') {
+      state.logs.unshift({ text, type });
+    }
+
+    // ==================== 选牌与笔记交互 ====================
+    function selectMySlot(idx) {
+      if (!isLocalTurn()) return;
+      state.selectedMySlot = state.selectedMySlot === idx ? null : idx;
+      renderAll();
+    }
+
+    function selectOppSlot(oppPlayerIdx, slotIdx) {
+      if (!isLocalTurn()) return;
+      if (state.selectedOppPlayer === oppPlayerIdx && state.selectedOppSlot === slotIdx) {
+        state.selectedOppPlayer = null;
+        state.selectedOppSlot = null;
+      } else {
+        state.selectedOppPlayer = oppPlayerIdx;
+        state.selectedOppSlot = slotIdx;
+      }
+      renderAll();
+    }
+
+    function toggleNote(slotIdx, num) {
+      const me = getLocalPlayerIndex();
+      if (!state.notes[me]) return;
+      const cur = state.notes[me][slotIdx][num];
+      state.notes[me][slotIdx][num] = (cur + 1) % 3;
+      renderAll();
+    }
+
+    // ==================== 核心回合行动 ====================
+    function handleDrawDeck() {
+      if (!isLocalTurn() || state.deck.length === 0) return;
+
+      if (state.mode === 'online') {
+        state.selectedMySlot = null;
+        state.selectedOppPlayer = null;
+        state.selectedOppSlot = null;
+        dispatchOnlineAction('DRAW');
+        return;
+      }
+
+      const me = getLocalPlayerIndex();
+      const actor = state.mode === 'ai' ? '你' : `玩家${me + 1}`;
+      const drawn = state.deck.pop();
+      state.publicPool.push(drawn);
+      state.selectedMySlot = null;
+      state.selectedOppPlayer = null;
+      state.selectedOppSlot = null;
+
+      addLog(`🃏 ${actor} 翻开中央暗牌，获得公共线索：【${drawn}】`, 'draw');
+      updateSpeech(`${actor} 翻开了公共牌【${drawn}】，所有数字剩余数量已更新。`);
+      pruneAiCandidatesByCounts();
+      advanceLocalTurn();
+    }
+
+    function handleAskQuestion() {
+      if (!isLocalTurn() || state.selectedMySlot === null || state.selectedOppPlayer === null || state.selectedOppSlot === null) return;
+
+      const mySlot = state.selectedMySlot;
+      const oppPlayer = state.selectedOppPlayer;
+      const oppSlot = state.selectedOppSlot;
+      const qType = document.getElementById('qTypeSelect').value;
+
+      if (state.mode === 'online') {
+        state.selectedMySlot = null;
+        state.selectedOppPlayer = null;
+        state.selectedOppSlot = null;
+        dispatchOnlineAction('ASK', { mySlot, oppPlayer, oppSlot, qType });
+        return;
+      }
+
+      const me = getLocalPlayerIndex();
+      const myVal = state.hands[me][mySlot];
+      const oppVal = state.hands[oppPlayer][oppSlot];
+
+      const actor = state.mode === 'ai' ? '你' : `玩家${me + 1}`;
+      const target = state.mode === 'ai' ? 'AI' : `玩家${oppPlayer + 1}`;
+
+      let ans = false;
+      let qStr = '';
+      let aStr = '';
+      let tag = null;
+
+      if (qType === 'greater') {
+        ans = myVal > oppVal;
+        qStr = `${actor} 的 #${mySlot + 1} 是否大于 ${target} 的 #${oppSlot + 1}（${oppVal}）？`;
+        aStr = ans ? '✅ 是，更大' : '❌ 否，更小或相等';
+        tag = ans ? { text: `>${oppVal}`, type: 'pos' } : { text: `≤${oppVal}`, type: 'neg' };
+      } else {
+        ans = myVal === oppVal;
+        qStr = `${actor} 的 #${mySlot + 1} 是否等于 ${target} 的 #${oppSlot + 1}（${oppVal}）？`;
+        aStr = ans ? '✅ 是，相等' : '❌ 否，不同';
+        tag = ans ? { text: `=${oppVal}`, type: 'pos' } : { text: `≠${oppVal}`, type: 'neg' };
+      }
+
+      state.slotClues[me][mySlot].push(tag);
+
+      for (let n = 1; n <= 5; n++) {
+        if (qType === 'greater') {
+          const ok = ans ? (n > oppVal) : (n <= oppVal);
+          if (!ok && state.notes[me][mySlot][n] === 0) state.notes[me][mySlot][n] = 1;
+        } else {
+          if (ans) {
+            state.notes[me][mySlot][n] = (n === oppVal) ? 2 : 1;
+          } else if (n === oppVal && state.notes[me][mySlot][n] === 0) {
+            state.notes[me][mySlot][n] = 1;
+          }
+        }
+      }
+
+      state.selectedMySlot = null;
+      state.selectedOppPlayer = null;
+      state.selectedOppSlot = null;
+      addLog(`💬 提问：「${qStr}」 → ${aStr}`, 'ask');
+      updateSpeech(`${actor} 提问 #${mySlot + 1} vs ${target} #${oppSlot + 1}：${aStr}`);
+      advanceLocalTurn();
+    }
+
+    function advanceLocalTurn() {
+      if (state.isGameOver) return;
+      const next = state.currentTurn === 0 ? 1 : 0;
+      if (next === 0) state.turnNumber++;
+      state.currentTurn = next;
+      renderAll();
+
+      if (state.mode === 'ai' && state.currentTurn === 1) {
+        setTimeout(runAiTurn, 750);
+      } else if (state.mode === 'pvp') {
+        document.getElementById('passDeviceTitle').textContent = `请将设备交给 玩家${next + 1}`;
+        openModal('passDeviceModal');
+      }
+    }
+
+    function confirmPassDevice() {
+      closeModal('passDeviceModal');
+      renderAll();
+    }
+
+    // ==================== 智能 AI 推理逻辑 ====================
+    function pruneAiCandidatesByCounts() {
+      // AI 能看见玩家(0)手牌 + 公共牌
+      const seen = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      state.hands[0].forEach(v => seen[v]++);
+      state.publicPool.forEach(v => seen[v]++);
+
+      for (let slot = 0; slot < 5; slot++) {
+        if (state.aiCandidates[slot].length > 1) {
+          const filtered = state.aiCandidates[slot].filter(n => seen[n] < 5);
+          if (filtered.length > 0) state.aiCandidates[slot] = filtered;
+        }
+      }
+    }
+
+    function runAiTurn() {
+      if (state.isGameOver || state.mode !== 'ai' || state.currentTurn !== 1) return;
+      pruneAiCandidatesByCounts();
+
+      // 检查 AI 是否已推理出全部 5 张牌
+      const allSolved = state.aiCandidates.every(arr => arr.length === 1);
+      if (allSolved) {
+        const aiGuess = state.aiCandidates.map(arr => arr[0]);
+        const correct = aiGuess.every((v, idx) => v === state.hands[1][idx]);
+        endGame(correct ? 1 : 0, correct ? 'ai_win' : 'ai_fail', aiGuess);
+        return;
+      }
+
+      // 寻找候选最多的暗牌槽位进行二分提问
+      let targetSlot = 0;
+      let maxLen = 0;
+      for (let i = 0; i < 5; i++) {
+        if (state.aiCandidates[i].length > maxLen) {
+          maxLen = state.aiCandidates[i].length;
+          targetSlot = i;
+        }
+      }
+
+      // 优先选择玩家手牌中接近中位数的牌进行比较
+      const cands = state.aiCandidates[targetSlot];
+      const midVal = cands[Math.floor(cands.length / 2)];
+      let bestOppSlot = 0;
+      let minDiff = 99;
+      for (let j = 0; j < 5; j++) {
+        const diff = Math.abs(state.hands[0][j] - midVal);
+        if (diff < minDiff) {
+          minDiff = diff;
+          bestOppSlot = j;
+        }
+      }
+
+      const oppVal = state.hands[0][bestOppSlot];
+      const aiRealVal = state.hands[1][targetSlot];
+
+      // 如果有候选值等于玩家明牌且候选数<=2，用 equal；否则用 greater
+      const useEqual = cands.includes(oppVal) && cands.length <= 2;
+
+      if (!useEqual && minDiff <= 2) {
+        const ans = aiRealVal > oppVal;
+        state.aiCandidates[targetSlot] = cands.filter(n => ans ? (n > oppVal) : (n <= oppVal));
+        if (state.aiCandidates[targetSlot].length === 0) state.aiCandidates[targetSlot] = [aiRealVal];
+
+        const aStr = ans ? '✅ 是，更大' : '❌ 否，更小或相等';
+        addLog(`🤖 AI 提问：「AI 的 #${targetSlot + 1} 是否大于 你的 #${bestOppSlot + 1}（${oppVal}）？」 → ${aStr}`, 'ask');
+        updateSpeech(`AI 询问了它的 #${targetSlot + 1} 与你 #${bestOppSlot + 1} 的大小：${aStr}`);
+        advanceLocalTurn();
+      } else if (useEqual) {
+        const ans = aiRealVal === oppVal;
+        state.aiCandidates[targetSlot] = ans ? [oppVal] : cands.filter(n => n !== oppVal);
+        if (state.aiCandidates[targetSlot].length === 0) state.aiCandidates[targetSlot] = [aiRealVal];
+
+        const aStr = ans ? '✅ 是，相等' : '❌ 否，不同';
+        addLog(`🤖 AI 提问：「AI 的 #${targetSlot + 1} 是否等于 你的 #${bestOppSlot + 1}（${oppVal}）？」 → ${aStr}`, 'ask');
+        updateSpeech(`AI 询问了它的 #${targetSlot + 1} 是否等于你的 #${bestOppSlot + 1}：${aStr}`);
+        advanceLocalTurn();
+      } else if (state.deck.length > 0) {
+        const drawn = state.deck.pop();
+        state.publicPool.push(drawn);
+        pruneAiCandidatesByCounts();
+        addLog(`🤖 AI 翻开了中央暗牌，获得公共线索：【${drawn}】`, 'draw');
+        updateSpeech(`AI 选择翻开中央暗牌，翻出了【${drawn}】！`);
+        advanceLocalTurn();
+      } else {
+        // 牌堆已空则强制提问
+        const ans = aiRealVal > oppVal;
+        state.aiCandidates[targetSlot] = cands.filter(n => ans ? (n > oppVal) : (n <= oppVal));
+        const aStr = ans ? '✅ 是，更大' : '❌ 否，更小或相等';
+        addLog(`🤖 AI 提问：「AI 的 #${targetSlot + 1} 是否大于 你的 #${bestOppSlot + 1}（${oppVal}）？」 → ${aStr}`, 'ask');
+        advanceLocalTurn();
+      }
+    }
+
+    // ==================== 终局猜牌与结算 ====================
+    function openGuessModal() {
+      if (!isLocalTurn()) return;
+      const me = getLocalPlayerIndex();
+      state.guessSelections = [null, null, null, null, null];
+      for (let i = 0; i < 5; i++) {
+        for (let n = 1; n <= 5; n++) {
+          if (state.notes[me][i][n] === 2) state.guessSelections[i] = n;
+        }
+      }
+      renderGuessSlots();
+      openModal('guessModal');
+    }
+
+    function closeGuessModal() {
+      closeModal('guessModal');
+    }
+
+    function renderGuessSlots() {
+      const box = document.getElementById('guessSlotsContainer');
+      box.innerHTML = '';
+      for (let s = 0; s < 5; s++) {
+        const chosen = state.guessSelections[s];
+        const col = document.createElement('div');
+        col.className = 'guess-col';
+        col.innerHTML = `
+          <span style="font-size:11px;font-weight:900;">#${s + 1}</span>
+          <div class="guess-preview ${chosen ? 'tile-' + chosen : ''}" style="${chosen ? 'border-style:solid;' : ''}">
+            ${chosen || '?'}
+          </div>
+          ${[1, 2, 3, 4, 5].map(n => `
+            <button type="button" onclick="pickGuessVal(${s}, ${n})" class="guess-num-btn ${chosen === n ? 'active tile-' + n : ''}">${n}</button>
+          `).join('')}
+        `;
+        box.appendChild(col);
+      }
+      document.getElementById('btnSubmitGuess').disabled = state.guessSelections.some(v => v === null);
+    }
+
+    function pickGuessVal(slot, num) {
+      state.guessSelections[slot] = num;
+      renderGuessSlots();
+    }
+
+    function submitGotFiveGuess() {
+      if (state.guessSelections.some(v => v === null)) return;
+      const guess = [...state.guessSelections];
+      closeGuessModal();
+
+      if (state.mode === 'online') {
+        dispatchOnlineAction('GUESS', { guessSelections: guess });
+        return;
+      }
+
+      const me = getLocalPlayerIndex();
+      const opp = me === 0 ? 1 : 0;
+      const ok = guess.every((v, idx) => v === state.hands[me][idx]);
+      endGame(ok ? me : opp, ok ? 'player_win' : 'player_fail', guess);
+    }
+
+    function endGame(winnerIdx, reason, guessArr) {
+      state.isGameOver = true;
+      renderAll();
+
+      const me = getLocalPlayerIndex();
+      const isWin = winnerIdx === me;
+      document.getElementById('resultEmoji').textContent = isWin ? '🏆' : '💥';
+      document.getElementById('resultTitle').textContent = isWin ? '推理成功，恭喜获胜！' : '本局惜败，对手获得胜利！';
+
+      const winnerName = state.playerNames[winnerIdx] || `玩家${winnerIdx + 1}`;
+      let desc = '';
+      if (reason === 'player_win') desc = `${winnerName} 精准喊出 Got Five! 答案 [${guessArr.join(', ')}] 完全正确！`;
+      else if (reason === 'player_fail') desc = `猜牌存在误差被淘汰，${winnerName} 成为最终赢家！`;
+      else if (reason === 'ai_win') desc = `AI 率先推理出全部手牌 [${guessArr.join(', ')}] 并获胜！`;
+      else desc = `${winnerName} 赢得了本局对决！`;
+      document.getElementById('resultDesc').textContent = desc;
+
+      const rowsHtml = [];
+      for (let p = 0; p < state.playerCount; p++) {
+        const pName = state.playerNames[p] || `玩家${p + 1}`;
+        const badge = p === winnerIdx ? ' 👑' : (state.eliminated[p] ? ' 💀' : '');
+        rowsHtml.push(`
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12px;font-weight:800;">${pName}${badge}：</span>
+            <div style="display:flex;gap:4px;">${(state.hands[p] || []).map(n => `<span class="mini-tile tile-${n}" style="width:28px;height:34px;font-size:14px;">${n}</span>`).join('')}</div>
+          </div>
+        `);
+      }
+      document.getElementById('revealHandsBox').innerHTML = rowsHtml.join('');
+
+      openModal('gameOverModal');
+    }
+
+    // ==================== 模式切换与弹窗控制 ====================
+    function cycleGameMode() {
+      const order = ['ai', 'pvp', 'online'];
+      const next = order[(order.indexOf(state.mode) + 1) % order.length];
+      switchMode(next);
+    }
+
+    function switchMode(next) {
+      state.mode = next;
+      const icon = document.getElementById('modeIcon');
+      const label = document.getElementById('modeLabel');
+      const sub = document.getElementById('modeSubtitle');
+      const pill = document.getElementById('onlineRoomPill');
+
+      if (next === 'ai') {
+        icon.textContent = '🤖';
+        label.textContent = '人机模式';
+        sub.textContent = '单人推理 vs 智能AI · 定位精准猜测';
+        pill.classList.add('hidden');
+        startNewGame();
+      } else if (next === 'pvp') {
+        icon.textContent = '👥';
+        label.textContent = '双人同屏';
+        sub.textContent = '双人本地交接 · 防偷看遮罩';
+        pill.classList.add('hidden');
+        startNewGame();
+      } else {
+        icon.textContent = '🌐';
+        label.textContent = '在线联机';
+        sub.textContent = '2～4 人 PeerJS 实时联机 · 严格信息隔离';
+        openOnlineLobbyModal();
+        renderAll();
+      }
+    }
+
+    function handleHeaderRestart() {
+      if (state.mode === 'online') {
+        const rd = window.onlineCtx.roomData;
+        if (window.onlineCtx.role === 'host' && rd && rd.players.length >= 2) {
+          hostStartOnlineGame();
+        } else {
+          openOnlineLobbyModal();
+        }
+        return;
+      }
+      startNewGame();
+    }
+
+    function handleModalPlayAgain() {
+      closeModal('gameOverModal');
+      handleHeaderRestart();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openRulesModal() { openModal('rulesModal'); }
+    function closeRulesModal() { closeModal('rulesModal'); }
+    function openOnlineLobbyModal() {
+      const nickInput = document.getElementById('onlineNicknameInput');
+      if (!nickInput.value) nickInput.value = window.onlineCtx.nickname;
+      openModal('onlineLobbyModal');
+    }
+    function closeOnlineLobbyModal() { closeModal('onlineLobbyModal'); }
+
+    // ==================== PeerJS 2~4 人星型联机逻辑 ====================
+    function showLobbyMsg(msg, isErr = false) {
+      const el = document.getElementById('lobbyFeedbackMsg');
+      el.textContent = msg;
+      el.style.background = isErr ? '#fef2f2' : '#ecfdf5';
+      el.style.color = isErr ? '#dc2626' : '#059669';
+      el.classList.remove('hidden');
+    }
+
+    function cleanupPeer() {
+      if (window.onlineCtx.connectTimer) clearTimeout(window.onlineCtx.connectTimer);
+      window.onlineCtx.guestConns.forEach(g => { try { g.conn.close(); } catch (e) {} });
+      window.onlineCtx.guestConns = [];
+      if (window.onlineCtx.hostConn) { try { window.onlineCtx.hostConn.close(); } catch (e) {} }
+      window.onlineCtx.hostConn = null;
+      if (window.onlineCtx.peer) { try { window.onlineCtx.peer.destroy(); } catch (e) {} }
+      window.onlineCtx.peer = null;
+      window.onlineCtx.connected = false;
+    }
+
+    function createOnlineRoom() {
+      if (!window.onlineCtx.ready || typeof window.Peer === 'undefined') {
+        showLobbyMsg('P2P 网络组件尚未就绪，请稍候或检查网络', true);
+        return;
+      }
+      const nick = document.getElementById('onlineNicknameInput').value.trim();
+      if (nick) window.onlineCtx.nickname = nick;
+
+      cleanupPeer();
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+      const peer = new Peer(PEER_NS_PREFIX + code);
+      window.onlineCtx.peer = peer;
+      window.onlineCtx.roomCode = code;
+      window.onlineCtx.role = 'host';
+      window.onlineCtx.mySeatIdx = 0;
+      window.onlineCtx.connected = true;
+
+      showLobbyMsg('正在创建 4 人联机房间...');
+
+      peer.on('open', () => {
+        window.onlineCtx.roomData = {
+          roomCode: code,
+          status: 'waiting', // 'waiting' | 'playing' | 'finished'
+          players: [{ seatIdx: 0, name: window.onlineCtx.nickname, isHost: true }],
+          eliminated: [false],
+          currentTurn: 0,
+          turnNumber: 1,
+          hands: [[]],
+          publicPool: [],
+          deck: [],
+          slotClues: [[[], [], [], [], []]],
+          logs: [],
+          speechText: '等待好友加入（2～4人可开局）...',
+          result: null
+        };
+        updateLobbyUI(window.onlineCtx.roomData);
+        showLobbyMsg(`房间 ${code} 创建成功！最多可邀请 3 位好友加入`);
+      });
+
+      peer.on('connection', (conn) => {
+        const rd = window.onlineCtx.roomData;
+        if (!rd) { conn.close(); return; }
+        if (rd.status !== 'waiting') {
+          conn.on('open', () => {
+            conn.send({ type: 'REJECT', reason: '对局已经开始，无法中途加入' });
+            setTimeout(() => conn.close(), 300);
+          });
+          return;
+        }
+        if (rd.players.length >= 4) {
+          conn.on('open', () => {
+            conn.send({ type: 'REJECT', reason: '房间已满（最多 4 人）' });
+            setTimeout(() => conn.close(), 300);
+          });
+          return;
+        }
+        bindHostSideGuestConn(conn);
+      });
+
+      peer.on('error', (err) => {
+        showLobbyMsg(`建房失败 (${err.type})，请重试`, true);
+      });
+    }
+
+    function bindHostSideGuestConn(conn) {
+      conn.on('data', (msg) => {
+        if (!msg) return;
+        const rd = window.onlineCtx.roomData;
+        if (!rd) return;
+
+        if (msg.type === 'HELLO') {
+          if (rd.players.length >= 4 || rd.status !== 'waiting') {
+            conn.send({ type: 'REJECT', reason: '房间已满或已开局' });
+            return;
+          }
+          const seatIdx = rd.players.length;
+          const guestName = (msg.nickname || '').trim() || `玩家${seatIdx + 1}`;
+          rd.players.push({ seatIdx, name: guestName, isHost: false });
+          rd.eliminated.push(false);
+          rd.hands.push([]);
+          rd.slotClues.push([[], [], [], [], []]);
+          window.onlineCtx.guestConns.push({ peerId: conn.peer, conn, seatIdx, nickname: guestName });
+
+          conn.send({ type: 'WELCOME', seatIdx });
+          updateLobbyUI(rd);
+          showLobbyMsg(`🎉 ${guestName}（座位 #${seatIdx + 1}）已加入！当前 ${rd.players.length}/4 人`);
+          broadcastRoomStateToAll();
+          return;
+        }
+
+        // 校验动作发送者的座位号
+        const guestEntry = window.onlineCtx.guestConns.find(g => g.conn === conn);
+        if (!guestEntry || rd.status !== 'playing' || rd.currentTurn !== guestEntry.seatIdx) return;
+
+        if (msg.type === 'ACTION_DRAW') {
+          hostProcessDraw();
+        } else if (msg.type === 'ACTION_ASK') {
+          hostProcessAsk(msg.mySlot, msg.oppPlayer, msg.oppSlot, msg.qType);
+        } else if (msg.type === 'ACTION_GUESS') {
+          hostProcessGuess(msg.guessSelections);
+        }
+      });
+
+      conn.on('close', () => {
+        const rd = window.onlineCtx.roomData;
+        const idx = window.onlineCtx.guestConns.findIndex(g => g.conn === conn);
+        if (idx === -1) return;
+        const leftGuest = window.onlineCtx.guestConns[idx];
+        window.onlineCtx.guestConns.splice(idx, 1);
+
+        if (rd && rd.status === 'waiting') {
+          rd.players = rd.players.filter(p => p.seatIdx !== leftGuest.seatIdx);
+          // 重新整理连续座位号
+          rd.players.forEach((p, newIdx) => { p.seatIdx = newIdx; });
+          window.onlineCtx.guestConns.forEach(g => {
+            const pObj = rd.players.find(p => p.name === g.nickname && !p.isHost);
+            if (pObj) {
+              g.seatIdx = pObj.seatIdx;
+              try { g.conn.send({ type: 'WELCOME', seatIdx: g.seatIdx }); } catch (e) {}
+            }
+          });
+          rd.eliminated = rd.players.map(() => false);
+          rd.hands = rd.players.map(() => []);
+          rd.slotClues = rd.players.map(() => [[], [], [], [], []]);
+          updateLobbyUI(rd);
+          showLobbyMsg(`${leftGuest.nickname} 离开了房间`, true);
+          broadcastRoomStateToAll();
+        } else if (rd && rd.status === 'playing') {
+          // 对局中断线则直接标记该座位淘汰并推进回合
+          rd.eliminated[leftGuest.seatIdx] = true;
+          rd.logs.unshift({ text: `⚠️ ${leftGuest.nickname} 断开连接，视为退出本局！`, type: 'system' });
+          const alive = rd.players.map((_, i) => i).filter(i => !rd.eliminated[i]);
+          if (alive.length <= 1) {
+            rd.status = 'finished';
+            rd.result = { winnerIdx: alive[0] ?? 0, reason: 'disconnect', guessArr: [] };
+          } else if (rd.currentTurn === leftGuest.seatIdx) {
+            rd.currentTurn = getNextAliveSeat(rd, leftGuest.seatIdx);
+          }
+          broadcastRoomStateToAll();
+        }
+      });
+    }
+
+    function joinOnlineRoom() {
+      if (!window.onlineCtx.ready || typeof window.Peer === 'undefined') {
+        showLobbyMsg('P2P 网络组件尚未就绪，请稍候', true);
+        return;
+      }
+      const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 4) {
+        showLobbyMsg('请输入 4 位房间号', true);
+        return;
+      }
+      const nick = document.getElementById('onlineNicknameInput').value.trim();
+      if (nick) window.onlineCtx.nickname = nick;
+
+      cleanupPeer();
+      const peer = new Peer();
+      window.onlineCtx.peer = peer;
+      window.onlineCtx.roomCode = code;
+      window.onlineCtx.role = 'guest';
+
+      showLobbyMsg(`正在连接房间 ${code}...`);
+
+      window.onlineCtx.connectTimer = setTimeout(() => {
+        if (!window.onlineCtx.connected) {
+          showLobbyMsg('连接超时，请确认房号正确且房主在线', true);
+          cleanupPeer();
+        }
+      }, 12000);
+
+      peer.on('open', () => {
+        const conn = peer.connect(PEER_NS_PREFIX + code, { reliable: true });
+        window.onlineCtx.hostConn = conn;
+
+        conn.on('open', () => {
+          if (window.onlineCtx.connectTimer) clearTimeout(window.onlineCtx.connectTimer);
+          window.onlineCtx.connected = true;
+          conn.send({ type: 'HELLO', nickname: window.onlineCtx.nickname });
+          showLobbyMsg(`已连入房间 ${code}，等待房主开局...`);
+        });
+
+        conn.on('data', (msg) => {
+          if (!msg) return;
+          if (msg.type === 'REJECT') {
+            showLobbyMsg(msg.reason || '无法加入房间', true);
+            cleanupPeer();
+          } else if (msg.type === 'WELCOME') {
+            window.onlineCtx.mySeatIdx = msg.seatIdx;
+          } else if (msg.type === 'STATE_SYNC') {
+            window.onlineCtx.roomData = msg.payload;
+            updateLobbyUI(msg.payload);
+            syncOnlineToLocal(msg.payload);
+          }
+        });
+
+        conn.on('close', () => {
+          window.onlineCtx.connected = false;
+          showLobbyMsg('与房主的连接已断开', true);
+        });
+      });
+
+      peer.on('error', (err) => {
+        showLobbyMsg(`连接失败 (${err.type})`, true);
+      });
+    }
+
+    // 为每位玩家定制专属视图状态（隐藏接收者自己的手牌，公开其他玩家手牌）
+    function buildMaskedPayloadForSeat(rd, targetSeatIdx) {
+      const finished = rd.status === 'finished';
+      const maskedHands = rd.hands.map((handArr, seatIdx) => {
+        if (finished || rd.eliminated[seatIdx]) return [...handArr];
+        if (seatIdx === targetSeatIdx) return [0, 0, 0, 0, 0];
+        return [...handArr];
+      });
+      return {
+        ...rd,
+        hands: maskedHands,
+        deck: new Array(rd.deck.length).fill(0)
+      };
+    }
+
+    function broadcastRoomStateToAll() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd) return;
+      // 房主自身同步（座位 0）
+      syncOnlineToLocal(buildMaskedPayloadForSeat(rd, 0));
+
+      // 逐一发送给每位已连线的客座玩家
+      window.onlineCtx.guestConns.forEach(g => {
+        if (g.conn && g.conn.open) {
+          g.conn.send({
+            type: 'STATE_SYNC',
+            payload: buildMaskedPayloadForSeat(rd, g.seatIdx)
+          });
+        }
+      });
+    }
+
+    function syncOnlineToLocal(rd) {
+      if (state.mode !== 'online') return;
+      if (rd.status === 'playing' || rd.status === 'finished') {
+        closeOnlineLobbyModal();
+        const isFreshStart = rd.status === 'playing' && rd.turnNumber === 1 && rd.publicPool.length === 1 && state.isGameOver;
+        if (isFreshStart || state.notes.length !== rd.players.length) {
+          state.notes = createEmptyNotesForPlayers(rd.players.length);
+          closeModal('gameOverModal');
+        }
+        state.playerCount = rd.players.length;
+        state.playerNames = rd.players.map(p => p.name);
+        state.hands = rd.hands;
+        state.eliminated = rd.eliminated;
+        state.publicPool = rd.publicPool;
+        state.deck = rd.deck;
+        state.currentTurn = rd.currentTurn;
+        state.turnNumber = rd.turnNumber;
+        state.slotClues = rd.slotClues;
+        state.logs = rd.logs;
+        updateSpeech(rd.speechText);
+
+        if (rd.status === 'finished' && rd.result && !state.isGameOver) {
+          endGame(rd.result.winnerIdx, rd.result.reason, rd.result.guessArr);
+        } else if (rd.status === 'playing') {
+          state.isGameOver = false;
+        }
+        renderAll();
+      }
+    }
+
+    function updateLobbyUI(rd) {
+      document.getElementById('lobbyCreateJoinView').classList.add('hidden');
+      document.getElementById('lobbyWaitingRoomView').classList.remove('hidden');
+      document.getElementById('lobbyDisplayRoomCode').textContent = rd.roomCode;
+
+      const grid = document.getElementById('lobbySeatsGrid');
+      const seatHtml = [];
+      for (let i = 0; i < 4; i++) {
+        const p = rd.players[i];
+        if (p) {
+          seatHtml.push(`
+            <div style="background:#f8fafc;border:1.5px solid #a7f3d0;border-radius:12px;padding:10px;text-align:center;">
+              <div style="font-size:18px;">${p.isHost ? '👑' : '🎮'}</div>
+              <div style="font-size:12px;font-weight:900;color:#0f172a;margin-top:2px;">${p.name}</div>
+              <div style="font-size:10px;font-weight:800;color:#059669;margin-top:2px;">座位 #${i + 1} · 已就绪</div>
+            </div>
+          `);
+        } else {
+          seatHtml.push(`
+            <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px;text-align:center;">
+              <div style="font-size:18px;opacity:0.4;">➕</div>
+              <div style="font-size:12px;font-weight:800;color:#94a3b8;margin-top:2px;">空位 #${i + 1}</div>
+              <div style="font-size:10px;color:#94a3b8;margin-top:2px;">等待好友加入</div>
+            </div>
+          `);
+        }
+      }
+      grid.innerHTML = seatHtml.join('');
+
+      const startBtn = document.getElementById('btnHostStartOnlineGame');
+      if (window.onlineCtx.role === 'host') {
+        if (rd.players.length >= 2) {
+          startBtn.disabled = false;
+          startBtn.textContent = `🚀 已有 ${rd.players.length} 人就绪，开始发牌！`;
+        } else {
+          startBtn.disabled = true;
+          startBtn.textContent = '至少需要 2 名玩家加入';
+        }
+      } else {
+        startBtn.disabled = true;
+        startBtn.textContent = `等待房主开始（当前 ${rd.players.length}/4 人）...`;
+      }
+
+      const pill = document.getElementById('onlineRoomPill');
+      pill.classList.remove('hidden');
+      document.getElementById('headerRoomCode').textContent = `${rd.roomCode} (${rd.players.length}人)`;
+    }
+
+    function getNextAliveSeat(rd, fromSeat) {
+      const n = rd.players.length;
+      for (let step = 1; step <= n; step++) {
+        const cand = (fromSeat + step) % n;
+        if (!rd.eliminated[cand]) return cand;
+      }
+      return fromSeat;
+    }
+
+    function hostStartOnlineGame() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd || window.onlineCtx.role !== 'host' || rd.players.length < 2) return;
+      const n = rd.players.length;
+      const deal = buildShuffledDeck(n);
+      rd.status = 'playing';
+      rd.currentTurn = 0;
+      rd.turnNumber = 1;
+      rd.hands = deal.hands;
+      rd.eliminated = rd.players.map(() => false);
+      rd.publicPool = deal.publicPool;
+      rd.deck = deal.deck;
+      rd.slotClues = createEmptyCluesForPlayers(n);
+      rd.logs = [{ text: `🌐 ${n}人联机对局开始！初始公共牌：【${deal.publicPool[0]}】`, type: 'system' }];
+      rd.speechText = `对局开始！房主（${rd.players[0].name}）先手行动。`;
+      rd.result = null;
+      broadcastRoomStateToAll();
+    }
+
+    function hostProcessDraw() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd || rd.deck.length === 0) return;
+      const actorIdx = rd.currentTurn;
+      const actor = rd.players[actorIdx].name;
+      const drawn = rd.deck.pop();
+      rd.publicPool.push(drawn);
+      rd.logs.unshift({ text: `🃏 ${actor} 翻开暗牌：【${drawn}】`, type: 'draw' });
+
+      const next = getNextAliveSeat(rd, actorIdx);
+      if (next <= actorIdx) rd.turnNumber++;
+      rd.currentTurn = next;
+      rd.speechText = `${actor} 翻开了公共牌【${drawn}】，轮到 ${rd.players[next].name}。`;
+      broadcastRoomStateToAll();
+    }
+
+    function hostProcessAsk(mySlot, oppPlayer, oppSlot, qType) {
+      const rd = window.onlineCtx.roomData;
+      if (!rd || oppPlayer === undefined || oppPlayer === rd.currentTurn) return;
+      const actorIdx = rd.currentTurn;
+      const myVal = rd.hands[actorIdx][mySlot];
+      const oppVal = rd.hands[oppPlayer][oppSlot];
+      const actor = rd.players[actorIdx].name;
+      const target = rd.players[oppPlayer].name;
+
+      const ans = qType === 'greater' ? (myVal > oppVal) : (myVal === oppVal);
+      const qStr = qType === 'greater'
+        ? `${actor} #${mySlot + 1} > ${target} #${oppSlot + 1}（${oppVal}）？`
+        : `${actor} #${mySlot + 1} = ${target} #${oppSlot + 1}（${oppVal}）？`;
+      const aStr = ans ? '✅ 是' : '❌ 否';
+      const tag = qType === 'greater'
+        ? (ans ? { text: `>${oppVal}`, type: 'pos' } : { text: `≤${oppVal}`, type: 'neg' })
+        : (ans ? { text: `=${oppVal}`, type: 'pos' } : { text: `≠${oppVal}`, type: 'neg' });
+
+      rd.slotClues[actorIdx][mySlot].push(tag);
+      rd.logs.unshift({ text: `💬 ${qStr} → ${aStr}`, type: 'ask' });
+
+      const next = getNextAliveSeat(rd, actorIdx);
+      if (next <= actorIdx) rd.turnNumber++;
+      rd.currentTurn = next;
+      rd.speechText = `${actor} 提问 ${target}：${aStr}，轮到 ${rd.players[next].name}。`;
+      broadcastRoomStateToAll();
+    }
+
+    function hostProcessGuess(guessArr) {
+      const rd = window.onlineCtx.roomData;
+      if (!rd) return;
+      const actorIdx = rd.currentTurn;
+      const actor = rd.players[actorIdx].name;
+      const real = rd.hands[actorIdx];
+      const ok = guessArr.every((v, idx) => v === real[idx]);
+
+      if (ok) {
+        rd.status = 'finished';
+        rd.result = {
+          winnerIdx: actorIdx,
+          reason: 'player_win',
+          guessArr
+        };
+        rd.logs.unshift({ text: `🏆 ${actor} 精准喊出 Got Five! 赢得本局！`, type: 'system' });
+        rd.speechText = `🏆 ${actor} 猜牌完全正确，获胜！`;
+      } else {
+        // 多人规则：猜错者淘汰并亮出底牌；若仅剩 1 人存活则该玩家直接获胜
+        rd.eliminated[actorIdx] = true;
+        rd.logs.unshift({ text: `💥 ${actor} 宣告 [${guessArr.join(', ')}] 猜错，已淘汰并公开手牌！`, type: 'system' });
+
+        const aliveSeats = rd.players.map((_, i) => i).filter(i => !rd.eliminated[i]);
+        if (aliveSeats.length <= 1) {
+          const lastWinner = aliveSeats[0] ?? 0;
+          rd.status = 'finished';
+          rd.result = {
+            winnerIdx: lastWinner,
+            reason: 'player_fail',
+            guessArr
+          };
+          rd.speechText = `💥 ${actor} 猜错出局，${rd.players[lastWinner].name} 成为最后赢家！`;
+        } else {
+          const next = getNextAliveSeat(rd, actorIdx);
+          if (next <= actorIdx) rd.turnNumber++;
+          rd.currentTurn = next;
+          rd.speechText = `💥 ${actor} 猜错淘汰！剩余 ${aliveSeats.length} 人继续，轮到 ${rd.players[next].name}。`;
+        }
+      }
+      broadcastRoomStateToAll();
+    }
+
+    function dispatchOnlineAction(type, payload = {}) {
+      if (window.onlineCtx.role === 'host') {
+        if (type === 'DRAW') hostProcessDraw();
+        if (type === 'ASK') hostProcessAsk(payload.mySlot, payload.oppPlayer, payload.oppSlot, payload.qType);
+        if (type === 'GUESS') hostProcessGuess(payload.guessSelections);
+      } else if (window.onlineCtx.hostConn && window.onlineCtx.connected) {
+        window.onlineCtx.hostConn.send({ type: 'ACTION_' + type, ...payload });
+      }
+    }
+
+    function handleHeaderRestart() {
+      if (state.mode === 'online') {
+        if (window.onlineCtx.role === 'host' && window.onlineCtx.roomData?.guestConnected) {
+          hostStartOnlineGame();
+        } else {
+          openOnlineLobbyModal();
+        }
+        return;
+      }
+      startNewGame();
+    }
+
+    function handleModalPlayAgain() {
+      closeModal('gameOverModal');
+      handleHeaderRestart();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openRulesModal() { openModal('rulesModal'); }
+    function closeRulesModal() { closeModal('rulesModal'); }
+    function openOnlineLobbyModal() {
+      const nickInput = document.getElementById('onlineNicknameInput');
+      if (!nickInput.value) nickInput.value = window.onlineCtx.nickname;
+      openModal('onlineLobbyModal');
+    }
+    function closeOnlineLobbyModal() { closeModal('onlineLobbyModal'); }
+
+    // ==================== PeerJS P2P 联机逻辑 ====================
+    function showLobbyMsg(msg, isErr = false) {
+      const el = document.getElementById('lobbyFeedbackMsg');
+      el.textContent = msg;
+      el.style.background = isErr ? '#fef2f2' : '#ecfdf5';
+      el.style.color = isErr ? '#dc2626' : '#059669';
+      el.classList.remove('hidden');
+    }
+
+    function cleanupPeer() {
+      if (window.onlineCtx.connectTimer) clearTimeout(window.onlineCtx.connectTimer);
+      if (window.onlineCtx.conn) { try { window.onlineCtx.conn.close(); } catch (e) {} }
+      if (window.onlineCtx.peer) { try { window.onlineCtx.peer.destroy(); } catch (e) {} }
+      window.onlineCtx.conn = null;
+      window.onlineCtx.peer = null;
+      window.onlineCtx.connected = false;
+    }
+
+    function createOnlineRoom() {
+      if (!window.onlineCtx.ready || typeof window.Peer === 'undefined') {
+        showLobbyMsg('P2P 网络组件尚未就绪，请稍候或检查网络', true);
+        return;
+      }
+      const nick = document.getElementById('onlineNicknameInput').value.trim();
+      if (nick) window.onlineCtx.nickname = nick;
+
+      cleanupPeer();
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+      const peer = new Peer(PEER_NS_PREFIX + code);
+      window.onlineCtx.peer = peer;
+      window.onlineCtx.roomCode = code;
+      window.onlineCtx.role = 'host';
+
+      showLobbyMsg('正在创建房间...');
+
+      peer.on('open', () => {
+        window.onlineCtx.roomData = {
+          roomCode: code,
+          status: 'waiting',
+          hostName: window.onlineCtx.nickname,
+          guestConnected: false,
+          guestName: null,
+          currentTurn: 0,
+          turnNumber: 1,
+          hand0: [], hand1: [], publicPool: [], deck: [],
+          slotClues0: [[], [], [], [], []],
+          slotClues1: [[], [], [], [], []],
+          logs: [],
+          speechText: '等待好友加入...',
+          result: null
+        };
+        updateLobbyUI(window.onlineCtx.roomData);
+        showLobbyMsg(`房间 ${code} 创建成功！快发给好友吧`);
+      });
+
+      peer.on('connection', (conn) => {
+        if (window.onlineCtx.connected) { conn.close(); return; }
+        window.onlineCtx.conn = conn;
+        bindConnEvents(conn);
+      });
+
+      peer.on('error', (err) => {
+        showLobbyMsg(`建房失败 (${err.type})，请重试`, true);
+      });
+    }
+
+    function joinOnlineRoom() {
+      if (!window.onlineCtx.ready || typeof window.Peer === 'undefined') {
+        showLobbyMsg('P2P 网络组件尚未就绪，请稍候', true);
+        return;
+      }
+      const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 4) {
+        showLobbyMsg('请输入 4 位房间号', true);
+        return;
+      }
+      const nick = document.getElementById('onlineNicknameInput').value.trim();
+      if (nick) window.onlineCtx.nickname = nick;
+
+      cleanupPeer();
+      const peer = new Peer();
+      window.onlineCtx.peer = peer;
+      window.onlineCtx.roomCode = code;
+      window.onlineCtx.role = 'guest';
+
+      showLobbyMsg(`正在连接房间 ${code}...`);
+
+      window.onlineCtx.connectTimer = setTimeout(() => {
+        if (!window.onlineCtx.connected) {
+          showLobbyMsg('连接超时，请确认房号正确且房主在线', true);
+          cleanupPeer();
+        }
+      }, 12000);
+
+      peer.on('open', () => {
+        const conn = peer.connect(PEER_NS_PREFIX + code, { reliable: true });
+        window.onlineCtx.conn = conn;
+        bindConnEvents(conn);
+      });
+
+      peer.on('error', (err) => {
+        showLobbyMsg(`连接失败 (${err.type})`, true);
+      });
+    }
+
+    function bindConnEvents(conn) {
+      conn.on('open', () => {
+        if (window.onlineCtx.connectTimer) clearTimeout(window.onlineCtx.connectTimer);
+        window.onlineCtx.connected = true;
+        if (window.onlineCtx.role === 'guest') {
+          conn.send({ type: 'HELLO', nickname: window.onlineCtx.nickname });
+          showLobbyMsg(`已连入房间 ${window.onlineCtx.roomCode}，等待房主发牌...`);
+        }
+      });
+
+      conn.on('data', (msg) => {
+        if (!msg) return;
+        const role = window.onlineCtx.role;
+        if (role === 'host') {
+          const rd = window.onlineCtx.roomData;
+          if (!rd) return;
+          if (msg.type === 'HELLO') {
+            rd.guestConnected = true;
+            rd.guestName = msg.nickname || '好友';
+            updateLobbyUI(rd);
+            showLobbyMsg(`🎉 ${rd.guestName} 已加入房间！`);
+            broadcastRoomState();
+          } else if (msg.type === 'ACTION_DRAW' && rd.currentTurn === 1) {
+            hostProcessDraw();
+          } else if (msg.type === 'ACTION_ASK' && rd.currentTurn === 1) {
+            hostProcessAsk(msg.mySlot, msg.oppSlot, msg.qType);
+          } else if (msg.type === 'ACTION_GUESS' && rd.currentTurn === 1) {
+            hostProcessGuess(msg.guessSelections);
+          }
+        } else if (role === 'guest' && msg.type === 'STATE_SYNC') {
+          window.onlineCtx.roomData = msg.payload;
+          updateLobbyUI(msg.payload);
+          syncOnlineToLocal(msg.payload);
+        }
+      });
+
+      conn.on('close', () => {
+        window.onlineCtx.connected = false;
+        showLobbyMsg('连接已断开', true);
+      });
+    }
+
+    function broadcastRoomState() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd) return;
+      syncOnlineToLocal(rd);
+      if (!window.onlineCtx.conn || !window.onlineCtx.connected) return;
+
+      const finished = rd.status === 'finished';
+      const payload = {
+        ...rd,
+        hand1: finished ? rd.hand1 : [0, 0, 0, 0, 0],
+        deck: new Array(rd.deck.length).fill(0)
+      };
+      window.onlineCtx.conn.send({ type: 'STATE_SYNC', payload });
+    }
+
+    function syncOnlineToLocal(rd) {
+      if (state.mode !== 'online') return;
+      if (rd.status === 'playing' || rd.status === 'finished') {
+        closeOnlineLobbyModal();
+        if (rd.status === 'playing' && rd.turnNumber === 1 && rd.publicPool.length === 1 && state.isGameOver) {
+          state.notes = [
+            Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 })),
+            Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
+          ];
+          closeModal('gameOverModal');
+        }
+        state.hands = [rd.hand0, rd.hand1];
+        state.publicPool = rd.publicPool;
+        state.deck = rd.deck;
+        state.currentTurn = rd.currentTurn;
+        state.turnNumber = rd.turnNumber;
+        state.slotClues = [rd.slotClues0, rd.slotClues1];
+        state.logs = rd.logs;
+        updateSpeech(rd.speechText);
+
+        if (rd.status === 'finished' && rd.result && !state.isGameOver) {
+          endGame(rd.result.winnerIdx, rd.result.reason, rd.result.guessArr);
+        } else if (rd.status === 'playing') {
+          state.isGameOver = false;
+        }
+        renderAll();
+      }
+    }
+
+    function updateLobbyUI(rd) {
+      document.getElementById('lobbyCreateJoinView').classList.add('hidden');
+      document.getElementById('lobbyWaitingRoomView').classList.remove('hidden');
+      document.getElementById('lobbyDisplayRoomCode').textContent = rd.roomCode;
+      document.getElementById('slotHostName').textContent = rd.hostName;
+
+      const gName = document.getElementById('slotGuestName');
+      const gStat = document.getElementById('slotGuestStatus');
+      const startBtn = document.getElementById('btnHostStartOnlineGame');
+
+      if (rd.guestConnected) {
+        gName.textContent = rd.guestName;
+        gName.style.color = '#0f172a';
+        gStat.textContent = '已连线';
+        gStat.style.color = '#059669';
+        if (window.onlineCtx.role === 'host') {
+          startBtn.disabled = false;
+          startBtn.textContent = '🚀 双方就绪，开始发牌！';
+        } else {
+          startBtn.disabled = true;
+          startBtn.textContent = '等待房主点击开始...';
+        }
+      }
+
+      const pill = document.getElementById('onlineRoomPill');
+      pill.classList.remove('hidden');
+      document.getElementById('headerRoomCode').textContent = rd.roomCode;
+    }
+
+    function hostStartOnlineGame() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd || window.onlineCtx.role !== 'host' || !rd.guestConnected) return;
+      const deal = buildShuffledDeck();
+      rd.status = 'playing';
+      rd.currentTurn = 0;
+      rd.turnNumber = 1;
+      rd.hand0 = deal.hand0;
+      rd.hand1 = deal.hand1;
+      rd.publicPool = deal.publicPool;
+      rd.deck = deal.deck;
+      rd.slotClues0 = [[], [], [], [], []];
+      rd.slotClues1 = [[], [], [], [], []];
+      rd.logs = [{ text: `🌐 联机对局开始！初始公共牌：【${deal.publicPool[0]}】`, type: 'system' }];
+      rd.speechText = `对局开始！房主（${rd.hostName}）先手行动。`;
+      rd.result = null;
+      broadcastRoomState();
+    }
+
+    function hostProcessDraw() {
+      const rd = window.onlineCtx.roomData;
+      if (!rd || rd.deck.length === 0) return;
+      const actor = rd.currentTurn === 0 ? rd.hostName : rd.guestName;
+      const drawn = rd.deck.pop();
+      rd.publicPool.push(drawn);
+      rd.logs.unshift({ text: `🃏 ${actor} 翻开暗牌：【${drawn}】`, type: 'draw' });
+      rd.speechText = `${actor} 翻开了公共牌【${drawn}】`;
+      const next = rd.currentTurn === 0 ? 1 : 0;
+      if (next === 0) rd.turnNumber++;
+      rd.currentTurn = next;
+      broadcastRoomState();
+    }
+
+    function hostProcessAsk(mySlot, oppSlot, qType) {
+      const rd = window.onlineCtx.roomData;
+      if (!rd) return;
+      const actorIdx = rd.currentTurn;
+      const oppIdx = actorIdx === 0 ? 1 : 0;
+      const myVal = (actorIdx === 0 ? rd.hand0 : rd.hand1)[mySlot];
+      const oppVal = (oppIdx === 0 ? rd.hand0 : rd.hand1)[oppSlot];
+      const actor = actorIdx === 0 ? rd.hostName : rd.guestName;
+      const target = oppIdx === 0 ? rd.hostName : rd.guestName;
+
+      const ans = qType === 'greater' ? (myVal > oppVal) : (myVal === oppVal);
+      const qStr = qType === 'greater'
+        ? `${actor} #${mySlot + 1} > ${target} #${oppSlot + 1}（${oppVal}）？`
+        : `${actor} #${mySlot + 1} = ${target} #${oppSlot + 1}（${oppVal}）？`;
+      const aStr = ans ? '✅ 是' : '❌ 否';
+      const tag = qType === 'greater'
+        ? (ans ? { text: `>${oppVal}`, type: 'pos' } : { text: `≤${oppVal}`, type: 'neg' })
+        : (ans ? { text: `=${oppVal}`, type: 'pos' } : { text: `≠${oppVal}`, type: 'neg' });
+
+      (actorIdx === 0 ? rd.slotClues0 : rd.slotClues1)[mySlot].push(tag);
+      rd.logs.unshift({ text: `💬 ${qStr} → ${aStr}`, type: 'ask' });
+      rd.speechText = `${actor} 提问结果：${aStr}`;
+
+      const next = actorIdx === 0 ? 1 : 0;
+      if (next === 0) rd.turnNumber++;
+      rd.currentTurn = next;
+      broadcastRoomState();
+    }
+
+    function hostProcessGuess(guessArr) {
+      const rd = window.onlineCtx.roomData;
+      if (!rd) return;
+      const actorIdx = rd.currentTurn;
+      const oppIdx = actorIdx === 0 ? 1 : 0;
+      const real = actorIdx === 0 ? rd.hand0 : rd.hand1;
+      const ok = guessArr.every((v, idx) => v === real[idx]);
+
+      rd.status = 'finished';
+      rd.result = {
+        winnerIdx: ok ? actorIdx : oppIdx,
+        reason: ok ? 'player_win' : 'player_fail',
+        guessArr
+      };
+      rd.speechText = ok ? '🏆 猜牌完全正确，对局结束！' : '💥 猜牌有误，对局结束！';
+      broadcastRoomState();
+    }
+
+    function dispatchOnlineAction(type, payload = {}) {
+      if (window.onlineCtx.role === 'host') {
+        if (type === 'DRAW') hostProcessDraw();
+        if (type === 'ASK') hostProcessAsk(payload.mySlot, payload.oppSlot, payload.qType);
+        if (type === 'GUESS') hostProcessGuess(payload.guessSelections);
+      } else if (window.onlineCtx.conn && window.onlineCtx.connected) {
+        window.onlineCtx.conn.send({ type: 'ACTION_' + type, ...payload });
+      }
+    }
+
+    function leaveOnlineRoom() {
+      cleanupPeer();
+      window.onlineCtx.roomCode = null;
+      window.onlineCtx.role = null;
+      window.onlineCtx.roomData = null;
+      document.getElementById('lobbyCreateJoinView').classList.remove('hidden');
+      document.getElementById('lobbyWaitingRoomView').classList.add('hidden');
+      document.getElementById('lobbyFeedbackMsg').classList.add('hidden');
+      document.getElementById('onlineRoomPill').classList.add('hidden');
+    }
+
+    function copyText(txt) {
+      const inp = document.createElement('input');
+      inp.value = txt;
+      document.body.appendChild(inp);
+      inp.select();
+      document.execCommand('copy');
+      document.body.removeChild(inp);
+    }
+
+    function copyRoomCode() {
+      if (!window.onlineCtx.roomCode) return;
+      copyText(window.onlineCtx.roomCode);
+      showLobbyMsg(`已复制房号：${window.onlineCtx.roomCode}`);
+    }
+
+    function copyInviteLink() {
+      if (!window.onlineCtx.roomCode) return;
+      const u = new URL(window.location.href);
+      u.searchParams.set('room', window.onlineCtx.roomCode);
+      copyText(u.toString());
+      showLobbyMsg('已复制直连邀请链接！');
+    }
+
+    // ==================== 立即启动首局 & 异步加载联机库 ====================
+    startNewGame();
+    loadPeerJsAsync();
+
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) {
+      switchMode('online');
+      document.getElementById('joinRoomCodeInput').value = urlRoom.toUpperCase().slice(0, 6);
+    }
+  </script>
+</body>
+</html>
