@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>五猜缤纷 · Got Five! 逻辑推理桌游</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Canvas Confetti for victory celebration -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: radial-gradient(circle at 50% 0%, #f8fafc 0%, #e2e8f0 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 马卡龙数字色系定义 */
+    .card-color-1 { background: linear-gradient(135deg, #ff7eb3 0%, #ff5277 100%); border-color: #fda4af; color: #fff; box-shadow: 0 6px 16px -4px rgba(255, 82, 119, 0.45); }
+    .card-color-2 { background: linear-gradient(135deg, #ffb347 0%, #ff8c42 100%); border-color: #fdba74; color: #fff; box-shadow: 0 6px 16px -4px rgba(255, 140, 66, 0.45); }
+    .card-color-3 { background: linear-gradient(135deg, #34d399 0%, #10b981 100%); border-color: #6ee7b7; color: #fff; box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.45); }
+    .card-color-4 { background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%); border-color: #93c5fd; color: #fff; box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.45); }
+    .card-color-5 { background: linear-gradient(135deg, #c084fc 0%, #9333ea 100%); border-color: #d8b4fe; color: #fff; box-shadow: 0 6px 16px -4px rgba(147, 51, 234, 0.45); }
+
+    /* 暗牌牌背 */
+    .card-back {
+      background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #475569;
+      color: #f8fafc;
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+    .card-back::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 0.55rem;
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+      pointer-events: none;
+    }
+
+    /* 卡牌翻转动画 */
+    @keyframes flipIn {
+      0% { transform: rotateY(90deg) scale(0.92); opacity: 0.4; }
+      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .animate-flip-in {
+      animation: flipIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 脉冲高亮（选中提问目标时） */
+    @keyframes ringPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.8), 0 8px 20px rgba(99, 102, 241, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.3), 0 8px 20px rgba(99, 102, 241, 0.2); }
+    }
+    .selected-card-ring {
+      animation: ringPulse 1.5s infinite;
+      transform: translateY(-4px);
+    }
+
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 笔记按钮状态 */
+    .note-btn-default { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+    .note-btn-eliminated { background: #fee2e2; color: #ef4444; border-color: #fecaca; text-decoration: line-through; opacity: 0.65; }
+    .note-btn-confirmed { background: #dcfce7; color: #15803d; border-color: #86efac; font-weight: 900; box-shadow: 0 1px 3px rgba(22, 163, 74, 0.2); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between select-none">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white/85 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-3 sm:px-6 py-2.5">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <!-- 品牌与模式状态 -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex -space-x-1.5">
+          <span class="w-6 h-6 rounded-lg card-color-1 flex items-center justify-center text-xs font-black shadow-sm">1</span>
+          <span class="w-6 h-6 rounded-lg card-color-3 flex items-center justify-center text-xs font-black shadow-sm">3</span>
+          <span class="w-6 h-6 rounded-lg card-color-5 flex items-center justify-center text-xs font-black shadow-sm">5</span>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black tracking-tight text-slate-800 leading-none">
+            五猜缤纷 <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md ml-1">Got Five!</span>
+          </h1>
+          <p id="modeSubtitle" class="text-[11px] text-slate-500 mt-0.5">单人推理 vs 智能AI · 定位精准猜测</p>
+        </div>
+      </div>
+
+      <!-- 顶部操作按钮组 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- 在线房间状态徽章（仅在线模式显示） -->
+        <div id="onlineRoomPill" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+          <span id="onlineConnDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>房号: <strong id="headerRoomCode" class="font-mono tracking-wider">----</strong></span>
+          <button onclick="copyRoomCode()" class="ml-0.5 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] hover:bg-emerald-700 transition" title="复制房间号">复制</button>
+          <button onclick="openOnlineLobbyModal()" class="px-1.5 py-0.5 rounded bg-white border border-emerald-300 text-emerald-700 text-[10px] hover:bg-emerald-100 transition">大厅</button>
+        </div>
+
+        <button id="btnToggleMode" onclick="cycleGameMode()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1" title="切换人机对战 / 双人同屏 / 在线连线">
+          <span id="modeIcon">🤖</span>
+          <span id="modeLabel" class="hidden sm:inline">人机模式</span>
+        </button>
+        <button onclick="openRulesModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/80 transition flex items-center gap-1">
+          <span>📖</span>
+          <span>规则</span>
+        </button>
+        <button onclick="confirmRestart()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 transition flex items-center gap-1">
+          <span>🔄</span>
+          <span class="hidden sm:inline">新局</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主游戏舞台 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-6 py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+
+    <!-- 左侧与中央核心牌桌区 (8列) -->
+    <div class="lg:col-span-8 flex flex-col gap-3">
+
+      <!-- 对手区域（顶部牌架） -->
+      <section class="bg-white/90 rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-sm relative">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-2">
+            <span id="opponentAvatar" class="w-7 h-7 rounded-full bg-slate-800 text-white flex items-center justify-center text-sm shadow">🤖</span>
+            <div>
+              <h2 id="opponentTitle" class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                AI 逻辑大师
+                <span id="opponentTurnBadge" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-700 animate-pulse">思考中...</span>
+              </h2>
+              <p id="opponentSub" class="text-[11px] text-slate-400">你可以看见对手的全部手牌，点击牌张可发起比较提问</p>
+            </div>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-lg">对手牌架 #1 ~ #5</span>
+        </div>
+
+        <!-- 对手5张牌展示 -->
+        <div id="opponentHandContainer" class="grid grid-cols-5 gap-2 sm:gap-3 max-w-md mx-auto">
+          <!-- JS 动态渲染 -->
+        </div>
+
+        <!-- AI 动作实时播报气泡 -->
+        <div id="aiSpeechBubble" class="mt-2.5 bg-slate-800 text-white text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-md flex items-center gap-2 transition-all duration-300">
+          <span class="text-base shrink-0">💬</span>
+          <span id="aiSpeechText" class="leading-snug font-medium">开局完成！中央已翻开 1 张初始线索牌，轮到你行动了。</span>
+        </div>
+      </section>
+
+      <!-- 中央公共供应区 & 行动控制台 -->
+      <section class="bg-white/95 rounded-2xl border border-slate-200/90 p-3 sm:p-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+
+          <!-- 左侧：中央暗牌堆 + 已翻开明牌区 -->
+          <div class="flex items-center gap-3 w-full sm:w-auto">
+            <!-- 暗牌堆抽牌按钮 -->
+            <button id="btnDrawDeck" onclick="handleDrawDeck()" class="group relative shrink-0 w-16 h-22 sm:w-20 sm:h-26 py-2 rounded-xl card-back flex flex-col items-center justify-center transition transform hover:-translate-y-0.5 active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+              <span class="text-lg sm:text-xl font-black tracking-wider text-indigo-300 group-hover:text-white transition">DECK</span>
+              <span id="deckCountBadge" class="mt-1 px-2 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-[11px] font-bold text-indigo-100">余 14 张</span>
+              <span class="mt-1 text-[10px] text-slate-300 font-medium">点击翻牌</span>
+            </button>
+
+            <!-- 已翻开的公共明牌池 -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-slate-600">公共明牌区 <span id="revealedTotalText" class="text-slate-400 font-normal">(1 张)</span></span>
+                <span class="text-[11px] text-indigo-600 font-semibold">全局公开线索</span>
+              </div>
+              <div id="publicPoolContainer" class="flex flex-wrap gap-1.5 min-h-[54px] max-h-[84px] overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200/70">
+                <!-- JS 动态渲染翻开的公共牌 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：提问构建器 / 回合行动面板 -->
+          <div class="w-full sm:w-64 shrink-0 bg-indigo-50/70 border border-indigo-100 rounded-xl p-2.5 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-indigo-900">🔍 向对手发起比较提问</span>
+              <button onclick="resetQuestionSelection()" class="text-[10px] text-indigo-500 hover:underline">重置选择</button>
+            </div>
+
+            <!-- 提问公式预览 -->
+            <div class="bg-white rounded-lg p-2 border border-indigo-100 text-xs text-slate-700 flex flex-wrap items-center justify-center gap-1 font-bold">
+              <span>我</span>
+              <span id="qMySlotBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">#?</span>
+              <select id="qTypeSelect" class="bg-indigo-50 border border-indigo-200 text-indigo-700 rounded px-1.5 py-0.5 text-xs font-bold focus:outline-none">
+                <option value="greater">是否大于 (&gt;)</option>
+                <option value="equal">是否等于 (=)</option>
+              </select>
+              <span>你</span>
+              <span id="qOppSlotBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">#?</span>
+            </div>
+
+            <button id="btnAskQuestion" onclick="handleAskQuestion()" disabled class="w-full py-2 px-3 rounded-xl text-xs font-black text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition active:scale-98">
+              请先点选双方各 1 张牌
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 玩家自己的牌架 & 动态逻辑笔记区 -->
+      <section class="bg-white rounded-2xl border-2 border-indigo-200/80 p-3 sm:p-4 shadow-md relative">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm font-bold shadow">🧠</span>
+            <div>
+              <h2 id="playerTitle" class="text-xs sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
+                你的牌架（暗牌未知）
+                <span id="playerTurnBadge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">你的回合</span>
+              </h2>
+              <p class="text-[11px] text-slate-500">点击卡片选中提问位置；下方 <span class="font-bold text-slate-700">1~5 按钮</span> 可随时标记排除或锁定</p>
+            </div>
+          </div>
+
+          <!-- 终局宣告按钮 -->
+          <button id="btnGotFive" onclick="openGuessModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 transition flex items-center gap-1.5">
+            <span>🏆</span>
+            <span>喊出 Got Five!</span>
+          </button>
+        </div>
+
+        <!-- 玩家 5 张暗牌 + 专属线索标签 + 1~5 逻辑笔记网格 -->
+        <div id="playerHandContainer" class="grid grid-cols-5 gap-1.5 sm:gap-3">
+          <!-- JS 动态渲染 -->
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 右侧情报统计与推理日志区 (4列) -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+
+      <!-- 1. 已现身数字实时计数板 -->
+      <div class="bg-white/95 rounded-2xl border border-slate-200/90 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
+            <span>📊</span> 已现身数字计数板
+          </h3>
+          <span class="text-[11px] text-slate-400">每种数字共 5 张</span>
+        </div>
+        <p class="text-[11px] text-slate-500 mb-2.5">自动统计 <span class="font-semibold text-slate-700">对手手牌 + 公共明牌</span> 中已曝光的张数：</p>
+
+        <div id="counterBoardContainer" class="grid grid-cols-5 gap-1.5">
+          <!-- JS 动态渲染 1~5 进度与剩余可猜测提示 -->
+        </div>
+      </div>
+
+      <!-- 2. 问答推理日志 -->
+      <div class="bg-white/95 rounded-2xl border border-slate-200/90 p-3.5 shadow-sm flex flex-col h-64 sm:h-80 lg:h-[340px]">
+        <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-100">
+          <h3 class="text-xs sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
+            <span>📝</span> 问答推理日志
+          </h3>
+          <span id="turnCounterText" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">第 1 回合</span>
+        </div>
+
+        <div id="logListContainer" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
+          <!-- JS 动态渲染日志 -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- 双人本地切换遮罩幕布（防偷看） -->
+  <div id="passDeviceOverlay" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-md hidden flex-col items-center justify-center p-6 text-center text-white">
+    <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-3xl mb-4">🙈</div>
+    <h2 id="passDeviceTitle" class="text-2xl font-black mb-2">请将设备交给 玩家 2</h2>
+    <p class="text-slate-300 text-sm max-w-sm mb-6">为防止看到自己的底牌，切换视角前已隐藏所有手牌信息。确认交接完成后请点击下方按钮继续。</p>
+    <button onclick="confirmPassDevice()" class="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-black text-base shadow-lg transition">
+      我已接过设备，开始我的回合
+    </button>
+  </div>
+
+  <!-- 宣告 Got Five! 猜牌弹窗 -->
+  <div id="guessModal" class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 animate-flip-in">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2">
+          <span>🏆</span> 终局宣告：Got Five!
+        </h3>
+        <button onclick="closeGuessModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        请依次指定你牌架上 <strong class="text-slate-800">#1 ~ #5 每个固定位置</strong> 的准确数字。<br/>
+        <span class="text-rose-600 font-bold">⚠️ 警告：必须 5 张全部猜对才能获胜；只要错 1 张即直接淘汰！</span>
+      </p>
+
+      <!-- 5个槽位选择器 -->
+      <div id="guessSlotsContainer" class="grid grid-cols-5 gap-2 mb-5">
+        <!-- JS 动态生成 -->
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5">
+        <button onclick="closeGuessModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">再想想</button>
+        <button id="btnSubmitGuess" onclick="submitGotFiveGuess()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 shadow-md transition">
+          确认提交，揭晓底牌！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏结束复盘结算弹窗 -->
+  <div id="gameOverModal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 text-center">
+      <div id="resultEmoji" class="text-5xl mb-2">🎉</div>
+      <h3 id="resultTitle" class="text-xl sm:text-2xl font-black text-slate-800 mb-1">推理完美！你喊出了 Got Five!</h3>
+      <p id="resultSubtitle" class="text-xs sm:text-sm text-slate-500 mb-4">5 个位置的数字分毫不差，展现了惊人的逻辑演绎能力！</p>
+
+      <!-- 双方底牌揭晓对比 -->
+      <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 mb-5 space-y-3 text-left">
+        <div>
+          <div class="text-xs font-bold text-slate-500 mb-1.5 flex justify-between">
+            <span id="revealP1Label">你的真实底牌 (#1 ~ #5)</span>
+            <span id="revealP1GuessNote" class="text-indigo-600"></span>
+          </div>
+          <div id="revealP1Cards" class="grid grid-cols-5 gap-2"></div>
+        </div>
+        <div class="border-t border-slate-200 pt-2.5">
+          <div class="text-xs font-bold text-slate-500 mb-1.5">
+            <span id="revealP2Label">AI 对手的真实底牌 (#1 ~ #5)</span>
+          </div>
+          <div id="revealP2Cards" class="grid grid-cols-5 gap-2"></div>
+        </div>
+      </div>
+
+      <button id="btnPlayAgain" onclick="handlePlayAgainClick()" class="w-full py-3 rounded-2xl text-sm font-black text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg transition">
+        再来一局
+      </button>
+    </div>
+  </div>
+
+  <!-- 在线连线大厅与房间等待弹窗 -->
+  <div id="onlineLobbyModal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
+          <span>🌐</span> 在线连线对战大厅
+        </h3>
+        <button onclick="closeOnlineLobbyModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
+      </div>
+
+      <!-- 连接身份信息 -->
+      <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 mb-4 flex items-center justify-between gap-2">
+        <div class="flex-1">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">你的对局昵称</label>
+          <input id="onlineNicknameInput" type="text" maxlength="12" placeholder="输入昵称..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="text-right shrink-0">
+          <span class="block text-[10px] text-slate-400">联机服务状态</span>
+          <span id="firebaseAuthStatusText" class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 mt-1">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span> 连接中...
+          </span>
+        </div>
+      </div>
+
+      <!-- 视图 A：未加入房间（创建或输入房间码） -->
+      <div id="lobbyCreateJoinView" class="space-y-4">
+        <button id="btnCreateRoom" onclick="createOnlineRoom()" class="w-full py-3 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 shadow-md transition flex items-center justify-center gap-2">
+          <span>➕</span> 创建新房间（生成房间码）
+        </button>
+
+        <div class="relative flex items-center justify-center">
+          <div class="border-t border-slate-200 w-full"></div>
+          <span class="bg-white px-3 text-[11px] font-bold text-slate-400">或输入好友房间码加入</span>
+          <div class="border-t border-slate-200 w-full"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="如 A7K9" class="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 text-center font-mono text-base font-black uppercase tracking-widest text-slate-800 focus:outline-none focus:border-indigo-500" />
+          <button id="btnJoinRoom" onclick="joinOnlineRoom()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow transition">
+            加入房间
+          </button>
+        </div>
+      </div>
+
+      <!-- 视图 B：房间等待与准备大厅 -->
+      <div id="lobbyWaitingRoomView" class="hidden space-y-4">
+        <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3.5 text-center">
+          <span class="text-[11px] font-bold text-indigo-500 block">房间号（分享给好友加入）</span>
+          <div class="flex items-center justify-center gap-2 mt-1">
+            <span id="lobbyDisplayRoomCode" class="text-2xl font-mono font-black tracking-widest text-indigo-900">----</span>
+            <button onclick="copyRoomCode()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">复制房号</button>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 break-all">完整ID: <span id="lobbyFullUserId">---</span></p>
+        </div>
+
+        <!-- 双方玩家槽位状态卡片 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col items-center text-center">
+            <span class="text-xl mb-1">👑</span>
+            <span id="slotHostName" class="text-xs font-black text-slate-800 truncate w-full">房主等待中</span>
+            <span id="slotHostStatus" class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">已就绪</span>
+          </div>
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col items-center text-center">
+            <span class="text-xl mb-1">🎮</span>
+            <span id="slotGuestName" class="text-xs font-black text-slate-500 truncate w-full">等待好友加入...</span>
+            <span id="slotGuestStatus" class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-500">空位</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button onclick="leaveOnlineRoom()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            离开房间
+          </button>
+          <button id="btnHostStartOnlineGame" onclick="hostStartOnlineGame()" disabled class="flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-black text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow transition">
+            等待好友加入后开始
+          </button>
+        </div>
+      </div>
+
+      <!-- 提示消息框 -->
+      <div id="lobbyFeedbackMsg" class="hidden mt-3 p-2.5 rounded-xl text-xs font-bold text-center"></div>
+    </div>
+  </div>
+
+  <!-- 规则说明弹窗 -->
+  <div id="rulesModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-100">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-black text-slate-800">📖 《五猜缤纷》游戏规则与进阶技巧</h3>
+        <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
+        <div>
+          <h4 class="font-black text-slate-800 mb-1">1. 牌组构成（共 25 张）</h4>
+          <p>数字 <span class="font-bold text-rose-500">1</span>、<span class="font-bold text-orange-500">2</span>、<span class="font-bold text-emerald-500">3</span>、<span class="font-bold text-blue-500">4</span>、<span class="font-bold text-purple-600">5</span> 各自拥有 <strong>5 张</strong>。开局双方各抽取 5 张暗牌按固定顺序放入牌架（#1 ~ #5），剩余 15 张置于中央供应区并先翻开 1 张。</p>
+        </div>
+        <div>
+          <h4 class="font-black text-slate-800 mb-1">2. 信息不对称视野</h4>
+          <p>你<strong>看不到</strong>自己面前的 5 张牌，但可以<strong>清清楚楚看到对手的全部 5 张牌</strong>以及中央翻开的公共牌！</p>
+        </div>
+        <div>
+          <h4 class="font-black text-slate-800 mb-1">3. 每回合二选一行动</h4>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><strong>翻开中央牌堆</strong>：翻开 1 张公共暗牌，缩小未知数字池的剩余概率。</li>
+            <li><strong>向对手比较提问</strong>：选定自己的某张暗牌（#X）与对手的某张明牌（#Y），询问<strong>“我的 #X 是否大于你的 #Y？”</strong>或<strong>“是否等于？”</strong>，系统会给出诚实回答。</li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-black text-slate-800 mb-1">4. 终局宣告（Got Five!）</h4>
+          <p>当你推导出自己 #1 ~ #5 全部 5 个位置对应的数字后，点击<strong>“喊出 Got Five!”</strong>提交答案。全对直接获胜；错任意 1 张即宣告失败淘汰！</p>
+        </div>
+        <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-indigo-900 text-xs">
+          <strong>💡 高手推理秘诀：</strong><br/>
+          • 善用每个牌位下方的 <strong>1~5 笔记按钮</strong>：点击一次标记为<span class="text-rose-600 font-bold">排除(红)</span>，再点一次标记为<span class="text-emerald-700 font-bold">锁定(绿)</span>。<br/>
+          • 密切关注 <strong>AI 的提问</strong>！如果 AI 问“我的 #2 是否大于你的 #4（假设你的 #4 是 4）”，说明 AI 自己也在重点排查 #2 是否为 5！
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-100 text-right">
+        <button onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black">明白，开始推理！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义确认新局小弹窗 (替代原生 confirm) -->
+  <div id="confirmRestartModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl text-center">
+      <h4 class="text-base font-black text-slate-800 mb-1.5">重新开始一局？</h4>
+      <p class="text-xs text-slate-500 mb-4">当前对局进度与逻辑笔记将会清空并重新洗牌。</p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmRestart()" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">取消</button>
+        <button onclick="closeConfirmRestart(); handlePlayAgainClick();" class="flex-1 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white">确定重开</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase 实时联机同步模块 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'got-five-default';
+    let db = null;
+    let auth = null;
+
+    // 挂载联机上下文到全局 window 供游戏引擎调用
+    window.onlineCtx = {
+      ready: false,
+      user: null,
+      userId: null,
+      nickname: '玩家_' + Math.floor(100 + Math.random() * 900),
+      roomCode: null,
+      role: null, // 'host' (index 0) | 'guest' (index 1)
+      roomData: null,
+      unsubscribe: null,
+      lastSyncedVersion: -1
+    };
+
+    // 初始化 Firebase 认证（严格遵循先认证后读写规则）
+    async function initFirebaseMultiplayer() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          updateAuthIndicator('离线模式', false);
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            window.onlineCtx.user = user;
+            window.onlineCtx.userId = user.uid;
+            window.onlineCtx.ready = true;
+            const fullIdEl = document.getElementById('lobbyFullUserId');
+            if (fullIdEl) fullIdEl.textContent = user.uid;
+            updateAuthIndicator('已就绪', true);
+          }
+        });
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        updateAuthIndicator('连接异常', false);
+      }
+    }
+
+    function updateAuthIndicator(label, ok) {
+      const el = document.getElementById('firebaseAuthStatusText');
+      if (!el) return;
+      el.className = `inline-flex items-center gap-1 text-[11px] font-bold mt-1 ${ok ? 'text-emerald-600' : 'text-rose-600'}`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? 'bg-emerald-500' : 'bg-rose-500'}"></span> ${label}`;
+    }
+
+    function showLobbyMsg(text, isError = false) {
+      const box = document.getElementById('lobbyFeedbackMsg');
+      if (!box) return;
+      box.textContent = text;
+      box.className = `mt-3 p-2.5 rounded-xl text-xs font-bold text-center ${isError ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`;
+      box.classList.remove('hidden');
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    // 生成洗牌后的初始牌局包
+    window.buildShuffledDealPayload = function() {
+      const fullDeck = [];
+      for (let num = 1; num <= 5; num++) {
+        for (let c = 0; c < 5; c++) fullDeck.push(num);
+      }
+      for (let i = fullDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fullDeck[i], fullDeck[j]] = [fullDeck[j], fullDeck[i]];
+      }
+      return {
+        hand0: fullDeck.slice(0, 5),
+        hand1: fullDeck.slice(5, 10),
+        publicPool: [fullDeck[10]],
+        deck: fullDeck.slice(11)
+      };
+    };
+
+    // 创建房间
+    window.createOnlineRoom = async function() {
+      if (!window.onlineCtx.ready || !window.onlineCtx.user) {
+        showLobbyMsg('联机服务尚未就绪，请稍候...', true);
+        return;
+      }
+      const nickInput = document.getElementById('onlineNicknameInput').value.trim();
+      if (nickInput) window.onlineCtx.nickname = nickInput;
+
+      const roomCode = generateRoomCode();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'got_five_rooms', roomCode);
+
+      try {
+        const initialRoom = {
+          roomCode,
+          status: 'waiting', // 'waiting' | 'playing' | 'finished'
+          version: 1,
+          hostId: window.onlineCtx.userId,
+          hostName: window.onlineCtx.nickname,
+          guestId: null,
+          guestName: null,
+          currentTurn: 0,
+          turnNumber: 1,
+          hand0: [],
+          hand1: [],
+          publicPool: [],
+          deck: [],
+          slotClues0: '[]',
+          slotClues1: '[]',
+          logsJson: '[]',
+          speechText: '等待好友加入房间...',
+          resultJson: null,
+          updatedAt: Date.now()
+        };
+
+        await setDoc(roomRef, initialRoom);
+        window.onlineCtx.roomCode = roomCode;
+        window.onlineCtx.role = 'host';
+        window.onlineCtx.lastSyncedVersion = -1;
+        subscribeToRoom(roomCode);
+        showLobbyMsg(`房间 ${roomCode} 创建成功！快分享给好友吧`);
+      } catch (e) {
+        console.error(e);
+        showLobbyMsg('创建房间失败，请重试', true);
+      }
+    };
+
+    // 加入房间
+    window.joinOnlineRoom = async function() {
+      if (!window.onlineCtx.ready || !window.onlineCtx.user) {
+        showLobbyMsg('联机服务尚未就绪，请稍候...', true);
+        return;
+      }
+      const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showLobbyMsg('请输入有效的 4 位房间号', true);
+        return;
+      }
+      const nickInput = document.getElementById('onlineNicknameInput').value.trim();
+      if (nickInput) window.onlineCtx.nickname = nickInput;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'got_five_rooms', code);
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showLobbyMsg('未找到该房间，请核对房间号', true);
+          return;
+        }
+        const data = snap.data();
+        if (data.hostId === window.onlineCtx.userId) {
+          window.onlineCtx.roomCode = code;
+          window.onlineCtx.role = 'host';
+        } else if (!data.guestId || data.guestId === window.onlineCtx.userId) {
+          await updateDoc(roomRef, {
+            guestId: window.onlineCtx.userId,
+            guestName: window.onlineCtx.nickname,
+            version: (data.version || 1) + 1,
+            updatedAt: Date.now()
+          });
+          window.onlineCtx.roomCode = code;
+          window.onlineCtx.role = 'guest';
+        } else {
+          showLobbyMsg('该房间已满员（2/2）', true);
+          return;
+        }
+
+        window.onlineCtx.lastSyncedVersion = -1;
+        subscribeToRoom(code);
+        showLobbyMsg(`已成功加入房间 ${code}！`);
+      } catch (e) {
+        console.error(e);
+        showLobbyMsg('加入房间失败，请检查网络', true);
+      }
+    };
+
+    // 实时监听房间变化
+    function subscribeToRoom(roomCode) {
+      if (window.onlineCtx.unsubscribe) {
+        window.onlineCtx.unsubscribe();
+      }
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'got_five_rooms', roomCode);
+      window.onlineCtx.unsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        window.onlineCtx.roomData = data;
+        updateLobbyRoomUI(data);
+
+        // 同步房间状态到本地游戏状态机
+        if (typeof window.syncOnlineStateFromRoom === 'function') {
+          window.syncOnlineStateFromRoom(data);
+        }
+      }, (err) => {
+        console.error('Room snapshot error:', err);
+      });
+    }
+
+    // 更新大厅等待 UI
+    function updateLobbyRoomUI(data) {
+      document.getElementById('lobbyCreateJoinView').classList.add('hidden');
+      document.getElementById('lobbyWaitingRoomView').classList.remove('hidden');
+      document.getElementById('lobbyDisplayRoomCode').textContent = data.roomCode;
+
+      document.getElementById('slotHostName').textContent = data.hostName || '房主';
+      document.getElementById('slotHostStatus').textContent = '房主已就绪';
+
+      const guestNameEl = document.getElementById('slotGuestName');
+      const guestStatusEl = document.getElementById('slotGuestStatus');
+      const startBtn = document.getElementById('btnHostStartOnlineGame');
+
+      if (data.guestId) {
+        guestNameEl.textContent = data.guestName || '客座玩家';
+        guestNameEl.className = 'text-xs font-black text-slate-800 truncate w-full';
+        guestStatusEl.textContent = '已加入房间';
+        guestStatusEl.className = 'mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
+
+        if (window.onlineCtx.role === 'host') {
+          startBtn.disabled = false;
+          startBtn.textContent = data.status === 'playing' ? '🚀 返回对局牌桌' : '🚀 双方就绪，立即发牌开始！';
+        } else {
+          startBtn.disabled = data.status !== 'playing';
+          startBtn.textContent = data.status === 'playing' ? '🚀 进入对局牌桌' : '等待房主点击开始...';
+        }
+      } else {
+        guestNameEl.textContent = '等待好友加入...';
+        guestNameEl.className = 'text-xs font-black text-slate-400 truncate w-full';
+        guestStatusEl.textContent = '空位';
+        guestStatusEl.className = 'mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-500';
+        startBtn.disabled = true;
+        startBtn.textContent = '等待好友加入后开始';
+      }
+
+      // 更新顶部在线指示徽章
+      const pill = document.getElementById('onlineRoomPill');
+      pill.classList.remove('hidden');
+      pill.classList.add('flex');
+      document.getElementById('headerRoomCode').textContent = data.roomCode;
+    }
+
+    // 房主发牌启动对局
+    window.hostStartOnlineGame = async function() {
+      const data = window.onlineCtx.roomData;
+      if (!data) return;
+
+      if (data.status === 'playing' && window.onlineCtx.role !== 'host') {
+        window.closeOnlineLobbyModal();
+        return;
+      }
+
+      if (window.onlineCtx.role !== 'host' || !data.guestId) return;
+
+      const deal = window.buildShuffledDealPayload();
+      const firstCard = deal.publicPool[0];
+      const initLogs = [{
+        text: `🌐 在线对局开始！中央翻开初始线索牌：【${firstCard}】`,
+        category: 'system',
+        turn: 1
+      }];
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'got_five_rooms', data.roomCode);
+      await updateDoc(roomRef, {
+        status: 'playing',
+        version: (data.version || 1) + 1,
+        currentTurn: 0,
+        turnNumber: 1,
+        hand0: deal.hand0,
+        hand1: deal.hand1,
+        publicPool: deal.publicPool,
+        deck: deal.deck,
+        slotClues0: JSON.stringify([[], [], [], [], []]),
+        slotClues1: JSON.stringify([[], [], [], [], []]),
+        logsJson: JSON.stringify(initLogs),
+        speechText: `对局开始！中央翻开了【${firstCard}】，房主先手行动。`,
+        resultJson: null,
+        updatedAt: Date.now()
+      });
+
+      window.closeOnlineLobbyModal();
+    };
+
+    // 提交联机行动更新到 Firestore
+    window.pushOnlineRoomUpdate = async function(patchObj) {
+      if (!window.onlineCtx.ready || !window.onlineCtx.roomCode || !window.onlineCtx.roomData) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'got_five_rooms', window.onlineCtx.roomCode);
+      await updateDoc(roomRef, {
+        ...patchObj,
+        version: (window.onlineCtx.roomData.version || 1) + 1,
+        updatedAt: Date.now()
+      });
+    };
+
+    // 离开房间
+    window.leaveOnlineRoom = async function() {
+      if (window.onlineCtx.unsubscribe) {
+        window.onlineCtx.unsubscribe();
+        window.onlineCtx.unsubscribe = null;
+      }
+      window.onlineCtx.roomCode = null;
+      window.onlineCtx.role = null;
+      window.onlineCtx.roomData = null;
+
+      document.getElementById('lobbyCreateJoinView').classList.remove('hidden');
+      document.getElementById('lobbyWaitingRoomView').classList.add('hidden');
+      document.getElementById('lobbyFeedbackMsg').classList.add('hidden');
+      document.getElementById('onlineRoomPill').classList.add('hidden');
+      document.getElementById('onlineRoomPill').classList.remove('flex');
+    };
+
+    initFirebaseMultiplayer();
+  </script>
+
+  <script>
+    /**
+     * ============================================================================
+     * 《五猜缤纷 · Got Five!》完整逻辑引擎与交互控制器（支持单人AI / 本地双人 / 在线联机）
+     * ============================================================================
+     */
+
+    // 游戏核心状态对象
+    const state = {
+      mode: 'ai', // 'ai' = 人机对战, 'pvp' = 双人本地同屏切换, 'online' = 实时在线联机
+      currentTurn: 0, // 0 = 玩家1/房主, 1 = AI/玩家2/客座玩家
+      turnNumber: 1,
+      isGameOver: false,
+      isAnimating: false,
+
+      // 牌组与手牌数据 (数值 1~5)
+      hands: [
+        [], // player 0 的 5 张真实牌
+        []  // player 1 的 5 张真实牌
+      ],
+      deck: [],       // 中央未翻开的暗牌堆
+      publicPool: [], // 中央已翻开的公共明牌
+
+      // 每个玩家每个槽位获得的微型推理标签数组
+      slotClues: [
+        [[], [], [], [], []],
+        [[], [], [], [], []]
+      ],
+
+      // 玩家手动逻辑笔记状态（本地私密存储，绝不上传）: 0 = 默认, 1 = 排除(红), 2 = 锁定(绿)
+      notes: [
+        Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 })),
+        Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
+      ],
+
+      // AI 内部严谨的候选数字集合
+      aiCandidates: [],
+
+      // 当前回合提问选中的双方槽位索引 (0~4 或 null)
+      selectedMySlot: null,
+      selectedOppSlot: null,
+
+      // 宣告猜牌弹窗中的临时选择
+      guessSelections: [null, null, null, null, null],
+
+      // 日志列表
+      logs: []
+    };
+
+    /**
+     * 获取当前客户端玩家在 hands 数组中的主视角索引 (0 或 1)
+     */
+    function getLocalPlayerIndex() {
+      if (state.mode === 'ai') return 0;
+      if (state.mode === 'pvp') return state.currentTurn;
+      if (state.mode === 'online') {
+        return (window.onlineCtx && window.onlineCtx.role === 'guest') ? 1 : 0;
+      }
+      return 0;
+    }
+
+    /**
+     * 判断当前是否轮到本机客户端操作
+     */
+    function isLocalClientTurn() {
+      if (state.isGameOver || state.isAnimating) return false;
+      if (state.mode === 'ai') return state.currentTurn === 0;
+      if (state.mode === 'pvp') return true;
+      if (state.mode === 'online') {
+        if (!window.onlineCtx || !window.onlineCtx.roomData || window.onlineCtx.roomData.status !== 'playing') return false;
+        return state.currentTurn === getLocalPlayerIndex();
+      }
+      return false;
+    }
+
+    /**
+     * 初始化并开始一局新游戏（单机 / 本地双人）
+     */
+    function startNewGame() {
+      if (state.mode === 'online') {
+        if (window.onlineCtx && window.onlineCtx.role === 'host') {
+          window.hostStartOnlineGame();
+        } else {
+          openOnlineLobbyModal();
+        }
+        return;
+      }
+
+      // 1. 生成 25 张牌 (1~5 各 5 张) 并 Fisher-Yates 洗牌
+      const fullDeck = [];
+      for (let num = 1; num <= 5; num++) {
+        for (let count = 0; count < 5; count++) {
+          fullDeck.push(num);
+        }
+      }
+      for (let i = fullDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fullDeck[i], fullDeck[j]] = [fullDeck[j], fullDeck[i]];
+      }
+
+      // 2. 分发手牌与中央牌堆
+      state.hands[0] = fullDeck.slice(0, 5);
+      state.hands[1] = fullDeck.slice(5, 10);
+      const firstPublic = fullDeck[10];
+      state.publicPool = [firstPublic];
+      state.deck = fullDeck.slice(11);
+
+      // 3. 重置状态
+      state.currentTurn = 0;
+      state.turnNumber = 1;
+      state.isGameOver = false;
+      state.isAnimating = false;
+      state.selectedMySlot = null;
+      state.selectedOppSlot = null;
+      state.slotClues = [
+        [[], [], [], [], []],
+        [[], [], [], [], []]
+      ];
+      state.notes = [
+        Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 })),
+        Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
+      ];
+      state.logs = [];
+
+      // 4. 初始化 AI 推理候选集合
+      state.aiCandidates = Array.from({ length: 5 }, () => new Set([1, 2, 3, 4, 5]));
+      pruneAiCandidatesByCardCounts();
+
+      // 5. 关闭所有弹窗
+      closeGuessModal();
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.remove('flex');
+      document.getElementById('passDeviceOverlay').classList.add('hidden');
+      document.getElementById('passDeviceOverlay').classList.remove('flex');
+
+      // 6. 写入初始日志并渲染界面
+      addLog(`🎬 新局开始！中央翻开初始线索牌：【${firstPublic}】`, 'system');
+      updateAiSpeech(`开局完成！中央翻开了【${firstPublic}】，请开始你的回合（翻牌或向我提问）。`);
+      renderAll();
+    }
+
+    /**
+     * 循环切换三种模式：人机对战 -> 双人同屏 -> 在线连线对战
+     */
+    function cycleGameMode() {
+      const order = ['ai', 'pvp', 'online'];
+      const nextMode = order[(order.indexOf(state.mode) + 1) % order.length];
+      state.mode = nextMode;
+
+      const icon = document.getElementById('modeIcon');
+      const label = document.getElementById('modeLabel');
+      const sub = document.getElementById('modeSubtitle');
+      const onlinePill = document.getElementById('onlineRoomPill');
+
+      if (state.mode === 'ai') {
+        icon.textContent = '🤖';
+        label.textContent = '人机模式';
+        sub.textContent = '单人推理 vs 智能AI · 定位精准猜测';
+        onlinePill.classList.add('hidden');
+        onlinePill.classList.remove('flex');
+        startNewGame();
+      } else if (state.mode === 'pvp') {
+        icon.textContent = '👥';
+        label.textContent = '双人同屏';
+        sub.textContent = '双人本地交接模式 · 防偷看隐私遮罩';
+        onlinePill.classList.add('hidden');
+        onlinePill.classList.remove('flex');
+        startNewGame();
+      } else {
+        icon.textContent = '🌐';
+        label.textContent = '在线联机';
+        sub.textContent = '实时房间连线对战 · 严格信息隔离';
+        openOnlineLobbyModal();
+        renderAll();
+      }
+    }
+
+    /**
+     * 从 Firestore 房间快照同步游戏状态（联机模式专用）
+     */
+    window.syncOnlineStateFromRoom = function(roomData) {
+      if (state.mode !== 'online') return;
+
+      // 如果是新一局刚开始，重置本地私密逻辑笔记与结算弹窗
+      if (roomData.status === 'playing' && roomData.turnNumber === 1 && roomData.publicPool.length === 1 && state.isGameOver) {
+        state.notes = [
+          Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 })),
+          Array.from({ length: 5 }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }))
+        ];
+        document.getElementById('gameOverModal').classList.add('hidden');
+        document.getElementById('gameOverModal').classList.remove('flex');
+      }
+
+      if (roomData.status === 'playing' || roomData.status === 'finished') {
+        closeOnlineLobbyModal();
+        state.hands[0] = roomData.hand0 || [];
+        state.hands[1] = roomData.hand1 || [];
+        state.publicPool = roomData.publicPool || [];
+        state.deck = roomData.deck || [];
+        state.currentTurn = roomData.currentTurn ?? 0;
+        state.turnNumber = roomData.turnNumber ?? 1;
+
+        try {
+          state.slotClues[0] = JSON.parse(roomData.slotClues0 || '[[],[],[],[],[]]');
+          state.slotClues[1] = JSON.parse(roomData.slotClues1 || '[[],[],[],[],[]]');
+          state.logs = JSON.parse(roomData.logsJson || '[]');
+        } catch (e) {
+          console.error('Parse room JSON error:', e);
+        }
+
+        if (roomData.speechText) {
+          updateAiSpeech(roomData.speechText);
+        }
+
+        if (roomData.status === 'finished' && roomData.resultJson) {
+          const res = typeof roomData.resultJson === 'string' ? JSON.parse(roomData.resultJson) : roomData.resultJson;
+          if (!state.isGameOver) {
+            endGameWithResult(res.winnerIdx, res.reasonType, res.submittedGuess, true);
+          }
+        } else {
+          state.isGameOver = false;
+        }
+
+        renderAll();
+      }
+    };
+
+    /**
+     * 渲染所有 UI 模块
+     */
+    function renderAll() {
+      const activePlayer = getLocalPlayerIndex();
+      const oppPlayer = activePlayer === 0 ? 1 : 0;
+
+      // 更新顶部回合与角色标题
+      updateHeaderAndTurnIndicators(activePlayer);
+
+      // 渲染对手（顶部）手牌（对当前行动者完全可见）
+      renderOpponentHand(oppPlayer);
+
+      // 渲染公共供应区
+      renderPublicPool();
+
+      // 渲染当前玩家（底部）暗牌架 + 微型线索 + 逻辑笔记（严格隐藏自身牌面数值）
+      renderPlayerHand(activePlayer);
+
+      // 渲染右侧数字计数板（基于当前视角可见的牌：对手手牌 + 公共牌）
+      renderCounterBoard(oppPlayer);
+
+      // 渲染提问按钮状态
+      updateQuestionBuilderUI();
+
+      // 渲染日志
+      renderLogs();
+    }
+
+    /**
+     * 更新角色标题与行动按钮可用状态
+     */
+    function updateHeaderAndTurnIndicators(activePlayer) {
+      const isPlayerCanAct = isLocalClientTurn();
+
+      document.getElementById('btnDrawDeck').disabled = !isPlayerCanAct || state.deck.length === 0;
+      document.getElementById('btnGotFive').disabled = !isPlayerCanAct;
+      document.getElementById('turnCounterText').textContent = `第 ${state.turnNumber} 回合`;
+
+      const oppAvatar = document.getElementById('opponentAvatar');
+      const oppTitle = document.getElementById('opponentTitle');
+      const oppTurnBadge = document.getElementById('opponentTurnBadge');
+      const playerTitle = document.getElementById('playerTitle');
+      const playerTurnBadge = document.getElementById('playerTurnBadge');
+
+      if (state.mode === 'ai') {
+        oppAvatar.textContent = '🤖';
+        oppTitle.childNodes[0].textContent = 'AI 逻辑大师 ';
+        playerTitle.childNodes[0].textContent = '你的牌架（暗牌未知） ';
+
+        if (state.currentTurn === 0) {
+          oppTurnBadge.classList.add('hidden');
+          playerTurnBadge.classList.remove('hidden');
+          playerTurnBadge.textContent = '你的回合';
+        } else {
+          oppTurnBadge.classList.remove('hidden');
+          playerTurnBadge.classList.add('hidden');
+        }
+      } else if (state.mode === 'pvp') {
+        const pName = activePlayer === 0 ? '玩家 1' : '玩家 2';
+        const oName = activePlayer === 0 ? '玩家 2' : '玩家 1';
+        oppAvatar.textContent = activePlayer === 0 ? '🧑' : '👩';
+        oppTitle.childNodes[0].textContent = `${oName} 的牌架（明牌可见） `;
+        oppTurnBadge.classList.add('hidden');
+        playerTitle.childNodes[0].textContent = `${pName} 的牌架（暗牌未知） `;
+        playerTurnBadge.classList.remove('hidden');
+        playerTurnBadge.textContent = `${pName} 行动中`;
+      } else {
+        const room = window.onlineCtx && window.onlineCtx.roomData;
+        const myName = activePlayer === 0 ? (room?.hostName || '房主(你)') : (room?.guestName || '客座(你)');
+        const oppName = activePlayer === 0 ? (room?.guestName || '等待对手...') : (room?.hostName || '房主');
+        oppAvatar.textContent = '🌐';
+        oppTitle.childNodes[0].textContent = `${oppName} 的牌架（明牌可见） `;
+        playerTitle.childNodes[0].textContent = `${myName} 的牌架（暗牌未知） `;
+
+        if (isPlayerCanAct) {
+          oppTurnBadge.classList.add('hidden');
+          playerTurnBadge.classList.remove('hidden');
+          playerTurnBadge.textContent = '你的回合';
+        } else {
+          oppTurnBadge.classList.remove('hidden');
+          oppTurnBadge.textContent = room?.status === 'playing' ? '对手思考中...' : '等待开局';
+          playerTurnBadge.classList.add('hidden');
+        }
+      }
+    }
+
+    /**
+     * 渲染对手手牌（明牌展示，支持点击选中作为提问目标）
+     */
+    function renderOpponentHand(oppPlayer) {
+      const container = document.getElementById('opponentHandContainer');
+      container.innerHTML = '';
+
+      const oppHand = state.hands[oppPlayer] || [];
+      if (oppHand.length === 0) {
+        for (let i = 0; i < 5; i++) {
+          const emptyCard = document.createElement('div');
+          emptyCard.className = 'aspect-[3/4] rounded-2xl border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-300 font-black';
+          emptyCard.textContent = `#${i + 1}`;
+          container.appendChild(emptyCard);
+        }
+        return;
+      }
+
+      oppHand.forEach((num, idx) => {
+        const isSelected = state.selectedOppSlot === idx;
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = `relative aspect-[3/4] rounded-2xl border-2 flex flex-col items-center justify-center transition-all duration-200 cursor-pointer card-color-${num} ${isSelected ? 'selected-card-ring scale-105' : 'hover:-translate-y-1'}`;
+        cardBtn.onclick = () => selectOpponentSlot(idx);
+
+        cardBtn.innerHTML = `
+          <span class="absolute top-1.5 left-2 text-[10px] sm:text-xs font-black opacity-85">#${idx + 1}</span>
+          <span class="text-2xl sm:text-4xl font-black drop-shadow-sm">${num}</span>
+          ${isSelected ? '<span class="absolute -bottom-2 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black shadow">已选目标</span>' : ''}
+        `;
+        container.appendChild(cardBtn);
+      });
+    }
+
+    /**
+     * 渲染中央公共牌池
+     */
+    function renderPublicPool() {
+      const deckBadge = document.getElementById('deckCountBadge');
+      const totalText = document.getElementById('revealedTotalText');
+      const poolContainer = document.getElementById('publicPoolContainer');
+
+      deckBadge.textContent = `余 ${state.deck.length} 张`;
+      totalText.textContent = `(${state.publicPool.length} 张)`;
+
+      poolContainer.innerHTML = '';
+      state.publicPool.forEach((num, index) => {
+        const isLatest = index === state.publicPool.length - 1;
+        const chip = document.createElement('div');
+        chip.className = `w-8 h-10 sm:w-9 sm:h-11 rounded-lg border flex items-center justify-center text-sm sm:text-base font-black card-color-${num} ${isLatest ? 'animate-flip-in ring-2 ring-amber-400' : ''}`;
+        chip.textContent = num;
+        poolContainer.appendChild(chip);
+      });
+    }
+
+    /**
+     * 渲染底部玩家暗牌架 + 微型推理标签 + 1~5 动态逻辑笔记
+     */
+    function renderPlayerHand(activePlayer) {
+      const container = document.getElementById('playerHandContainer');
+      container.innerHTML = '';
+
+      for (let idx = 0; idx < 5; idx++) {
+        const isSelected = state.selectedMySlot === idx;
+        const clues = state.slotClues[activePlayer][idx];
+        const slotNotes = state.notes[activePlayer][idx];
+
+        // 检查是否有用户手动锁定的数字（状态 === 2）
+        let lockedNum = null;
+        for (let n = 1; n <= 5; n++) {
+          if (slotNotes[n] === 2) lockedNum = n;
+        }
+
+        const colWrapper = document.createElement('div');
+        colWrapper.className = 'flex flex-col gap-1.5';
+
+        // 1. 暗牌主体卡片
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.onclick = () => selectMySlot(idx);
+
+        if (lockedNum !== null) {
+          // 如果玩家在笔记中锁定了某个数字，牌背上显示半透明确认预估徽章
+          cardBtn.className = `relative aspect-[3/4] rounded-2xl border-2 flex flex-col items-center justify-center transition-all duration-200 cursor-pointer card-back ${isSelected ? 'selected-card-ring' : 'hover:-translate-y-1'}`;
+          cardBtn.innerHTML = `
+            <span class="absolute top-1.5 left-2 text-[10px] sm:text-xs font-black text-indigo-300">#${idx + 1}</span>
+            <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl card-color-${lockedNum} flex items-center justify-center text-xl sm:text-2xl font-black shadow-lg">
+              ${lockedNum}
+            </div>
+            <span class="mt-1 text-[9px] sm:text-[10px] font-bold text-emerald-300">已标记锁定</span>
+          `;
+        } else {
+          cardBtn.className = `relative aspect-[3/4] rounded-2xl border-2 flex flex-col items-center justify-center transition-all duration-200 cursor-pointer card-back ${isSelected ? 'selected-card-ring' : 'hover:-translate-y-1'}`;
+          cardBtn.innerHTML = `
+            <span class="absolute top-1.5 left-2 text-[10px] sm:text-xs font-black text-indigo-300">#${idx + 1}</span>
+            <span class="text-2xl sm:text-3xl font-black text-slate-500/80">?</span>
+            <span class="mt-1 text-[9px] sm:text-[10px] text-slate-400 font-medium">${isSelected ? '已选己方牌' : '点击选中'}</span>
+          `;
+        }
+        colWrapper.appendChild(cardBtn);
+
+        // 2. 问答推导出的微型线索标签条
+        const clueStrip = document.createElement('div');
+        clueStrip.className = 'min-h-[22px] flex flex-wrap items-center justify-center gap-1 px-0.5';
+        if (clues.length === 0) {
+          clueStrip.innerHTML = `<span class="text-[10px] text-slate-300">暂无线索</span>`;
+        } else {
+          clues.slice(-3).forEach(c => {
+            const tag = document.createElement('span');
+            tag.className = `px-1.5 py-0.2 rounded text-[10px] font-black ${c.type === 'pos' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
+            tag.textContent = c.text;
+            clueStrip.appendChild(tag);
+          });
+        }
+        colWrapper.appendChild(clueStrip);
+
+        // 3. 动态逻辑笔记网格 (1~5 按钮：默认 -> 排除 -> 锁定 -> 默认)
+        const noteGrid = document.createElement('div');
+        noteGrid.className = 'grid grid-cols-5 gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80';
+        for (let num = 1; num <= 5; num++) {
+          const status = slotNotes[num];
+          const nBtn = document.createElement('button');
+          nBtn.type = 'button';
+          nBtn.textContent = num;
+          nBtn.title = `标记 #${idx + 1} 的数字 ${num}（循环切换：默认/排除/锁定）`;
+          let statusClass = 'note-btn-default';
+          if (status === 1) statusClass = 'note-btn-eliminated';
+          if (status === 2) statusClass = 'note-btn-confirmed';
+
+          nBtn.className = `h-6 sm:h-7 rounded-md border text-[11px] font-bold transition flex items-center justify-center ${statusClass}`;
+          nBtn.onclick = (e) => {
+            e.stopPropagation();
+            cycleNoteStatus(activePlayer, idx, num);
+          };
+          noteGrid.appendChild(nBtn);
+        }
+        colWrapper.appendChild(noteGrid);
+
+        container.appendChild(colWrapper);
+      }
+    }
+
+    /**
+     * 循环切换逻辑笔记标记状态：0(默认) -> 1(红字排除) -> 2(绿底锁定) -> 0
+     */
+    function cycleNoteStatus(playerIdx, slotIdx, num) {
+      const current = state.notes[playerIdx][slotIdx][num];
+      const next = (current + 1) % 3;
+
+      // 如果设为锁定(2)，则同一槽位其他数字若也是锁定，自动降为排除(1)以辅助推理
+      if (next === 2) {
+        for (let n = 1; n <= 5; n++) {
+          if (n !== num && state.notes[playerIdx][slotIdx][n] === 2) {
+            state.notes[playerIdx][slotIdx][n] = 1;
+          }
+        }
+      }
+
+      state.notes[playerIdx][slotIdx][num] = next;
+      renderPlayerHand(playerIdx);
+    }
+
+    /**
+     * 渲染右侧“已现身数字计数板”
+     */
+    function renderCounterBoard(oppPlayer) {
+      const container = document.getElementById('counterBoardContainer');
+      container.innerHTML = '';
+
+      // 统计当前视角能看到的所有明牌：对手手牌 + 公共明牌
+      const visibleCards = [...state.hands[oppPlayer], ...state.publicPool];
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      visibleCards.forEach(n => counts[n]++);
+
+      for (let num = 1; num <= 5; num++) {
+        const seen = counts[num];
+        const remain = 5 - seen; // 暗牌区（自己手牌 + 未翻牌堆）最多还剩几张
+        const isExhausted = remain === 0;
+
+        const box = document.createElement('div');
+        box.className = `rounded-xl p-2 border text-center flex flex-col items-center ${isExhausted ? 'bg-slate-100 border-slate-200 opacity-60' : 'bg-slate-50/90 border-slate-200/80'}`;
+        box.innerHTML = `
+          <span class="w-7 h-7 rounded-lg card-color-${num} flex items-center justify-center text-sm font-black mb-1">${num}</span>
+          <span class="text-xs font-black text-slate-800">${seen} / 5</span>
+          <span class="text-[10px] font-semibold mt-0.5 ${isExhausted ? 'text-rose-500' : 'text-slate-400'}">
+            ${isExhausted ? '已全现身' : `暗牌余${remain}`}
+          </span>
+        `;
+        container.appendChild(box);
+      }
+    }
+
+    /**
+     * 选择自己牌架槽位
+     */
+    function selectMySlot(idx) {
+      if (!isLocalClientTurn()) return;
+      state.selectedMySlot = state.selectedMySlot === idx ? null : idx;
+      renderAll();
+    }
+
+    /**
+     * 选择对手牌架槽位
+     */
+    function selectOpponentSlot(idx) {
+      if (!isLocalClientTurn()) return;
+      state.selectedOppSlot = state.selectedOppSlot === idx ? null : idx;
+      renderAll();
+    }
+
+    /**
+     * 重置提问选择
+     */
+    function resetQuestionSelection() {
+      state.selectedMySlot = null;
+      state.selectedOppSlot = null;
+      renderAll();
+    }
+
+    /**
+     * 更新提问构建器 UI 文本与按钮状态
+     */
+    function updateQuestionBuilderUI() {
+      const myBadge = document.getElementById('qMySlotBadge');
+      const oppBadge = document.getElementById('qOppSlotBadge');
+      const askBtn = document.getElementById('btnAskQuestion');
+
+      const isPlayerTurn = isLocalClientTurn();
+
+      if (state.selectedMySlot !== null) {
+        myBadge.textContent = `#${state.selectedMySlot + 1}`;
+        myBadge.className = 'px-1.5 py-0.5 rounded bg-indigo-600 text-white font-black';
+      } else {
+        myBadge.textContent = '#?';
+        myBadge.className = 'px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200';
+      }
+
+      if (state.selectedOppSlot !== null) {
+        oppBadge.textContent = `#${state.selectedOppSlot + 1}`;
+        oppBadge.className = 'px-1.5 py-0.5 rounded bg-rose-500 text-white font-black';
+      } else {
+        oppBadge.textContent = '#?';
+        oppBadge.className = 'px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200';
+      }
+
+      if (!isPlayerTurn) {
+        askBtn.disabled = true;
+        askBtn.textContent = '等待对手行动...';
+      } else if (state.selectedMySlot !== null && state.selectedOppSlot !== null) {
+        askBtn.disabled = false;
+        askBtn.textContent = '🚀 确认发起比较提问';
+      } else {
+        askBtn.disabled = true;
+        askBtn.textContent = '请先点选双方各 1 张牌';
+      }
+    }
+
+    /**
+     * 行动 A：玩家翻开中央牌堆 1 张暗牌
+     */
+    async function handleDrawDeck() {
+      if (!isLocalClientTurn() || state.deck.length === 0) return;
+
+      const activePlayer = getLocalPlayerIndex();
+      const actorName = state.mode === 'online'
+        ? (activePlayer === 0 ? (window.onlineCtx.roomData?.hostName || '房主') : (window.onlineCtx.roomData?.guestName || '客座玩家'))
+        : (state.mode === 'ai' ? '你' : (activePlayer === 0 ? '玩家1' : '玩家2'));
+
+      const drawnCard = state.deck.pop();
+      state.publicPool.push(drawnCard);
+
+      state.selectedMySlot = null;
+      state.selectedOppSlot = null;
+
+      const logText = `🃏 ${actorName} 翻开了中央暗牌堆，获得公共线索：【${drawnCard}】`;
+      const speech = `${actorName} 翻开了一张公共牌【${drawnCard}】，全局可见数量已更新！`;
+
+      if (state.mode === 'online') {
+        const nextTurn = activePlayer === 0 ? 1 : 0;
+        const nextTurnNum = nextTurn === 0 ? state.turnNumber + 1 : state.turnNumber;
+        const newLogs = [{ text: logText, category: 'draw', turn: state.turnNumber }, ...state.logs];
+        await window.pushOnlineRoomUpdate({
+          deck: state.deck,
+          publicPool: state.publicPool,
+          currentTurn: nextTurn,
+          turnNumber: nextTurnNum,
+          logsJson: JSON.stringify(newLogs),
+          speechText: speech
+        });
+        return;
+      }
+
+      addLog(logText, 'draw');
+      updateAiSpeech(speech);
+      pruneAiCandidatesByCardCounts();
+      advanceTurn();
+    }
+
+    /**
+     * 行动 B：玩家向对手发起比较提问
+     */
+    async function handleAskQuestion() {
+      if (state.selectedMySlot === null || state.selectedOppSlot === null) return;
+      if (!isLocalClientTurn()) return;
+
+      const activePlayer = getLocalPlayerIndex();
+      const oppPlayer = activePlayer === 0 ? 1 : 0;
+      const qType = document.getElementById('qTypeSelect').value;
+
+      const mySlot = state.selectedMySlot;
+      const oppSlot = state.selectedOppSlot;
+
+      const myVal = state.hands[activePlayer][mySlot];
+      const oppVal = state.hands[oppPlayer][oppSlot];
+
+      const actorName = state.mode === 'online'
+        ? (activePlayer === 0 ? (window.onlineCtx.roomData?.hostName || '房主') : (window.onlineCtx.roomData?.guestName || '客座玩家'))
+        : (state.mode === 'ai' ? '你' : (activePlayer === 0 ? '玩家1' : '玩家2'));
+      const targetName = state.mode === 'online'
+        ? (oppPlayer === 0 ? (window.onlineCtx.roomData?.hostName || '房主') : (window.onlineCtx.roomData?.guestName || '客座玩家'))
+        : (state.mode === 'ai' ? 'AI' : (oppPlayer === 0 ? '玩家1' : '玩家2'));
+
+      let answerBool = false;
+      let questionStr = '';
+      let answerStr = '';
+      let clueTag = null;
+
+      if (qType === 'greater') {
+        answerBool = myVal > oppVal;
+        questionStr = `${actorName} 的 #${mySlot + 1} 是否大于 ${targetName} 的 #${oppSlot + 1}（数字 ${oppVal}）？`;
+        answerStr = answerBool ? '✅ 是，更大' : '❌ 否，更小或相等';
+        clueTag = answerBool
+          ? { text: `>${oppVal}`, type: 'pos' }
+          : { text: `≤${oppVal}`, type: 'neg' };
+      } else {
+        answerBool = myVal === oppVal;
+        questionStr = `${actorName} 的 #${mySlot + 1} 是否等于 ${targetName} 的 #${oppSlot + 1}（数字 ${oppVal}）？`;
+        answerStr = answerBool ? '✅ 是，相同' : '❌ 否，不同';
+        clueTag = answerBool
+          ? { text: `=${oppVal}`, type: 'pos' }
+          : { text: `≠${oppVal}`, type: 'neg' };
+      }
+
+      // 将微型提示标签写入行动方该槽位
+      state.slotClues[activePlayer][mySlot].push(clueTag);
+
+      // 自动辅助更新本地私密笔记
+      if (qType === 'equal') {
+        if (answerBool) {
+          cycleAutoLockNote(activePlayer, mySlot, oppVal);
+        } else if (state.notes[activePlayer][mySlot][oppVal] === 0) {
+          state.notes[activePlayer][mySlot][oppVal] = 1;
+        }
+      } else if (qType === 'greater') {
+        for (let n = 1; n <= 5; n++) {
+          const possible = answerBool ? (n > oppVal) : (n <= oppVal);
+          if (!possible && state.notes[activePlayer][mySlot][n] === 0) {
+            state.notes[activePlayer][mySlot][n] = 1;
+          }
+        }
+      }
+
+      const logText = `💬 提问：「${questionStr}」 → ${answerStr}`;
+      const speech = `${actorName} 提问 #${mySlot + 1} vs ${targetName} #${oppSlot + 1}：${answerStr}`;
+
+      state.selectedMySlot = null;
+      state.selectedOppSlot = null;
+
+      if (state.mode === 'online') {
+        const nextTurn = activePlayer === 0 ? 1 : 0;
+        const nextTurnNum = nextTurn === 0 ? state.turnNumber + 1 : state.turnNumber;
+        const newLogs = [{ text: logText, category: 'ask', turn: state.turnNumber }, ...state.logs];
+        await window.pushOnlineRoomUpdate({
+          slotClues0: JSON.stringify(state.slotClues[0]),
+          slotClues1: JSON.stringify(state.slotClues[1]),
+          currentTurn: nextTurn,
+          turnNumber: nextTurnNum,
+          logsJson: JSON.stringify(newLogs),
+          speechText: speech
+        });
+        return;
+      }
+
+      addLog(logText, 'ask');
+      updateAiSpeech(speech);
+      advanceTurn();
+    }
+
+    function cycleAutoLockNote(playerIdx, slotIdx, targetNum) {
+      for (let n = 1; n <= 5; n++) {
+        state.notes[playerIdx][slotIdx][n] = (n === targetNum) ? 2 : 1;
+      }
+    }
+
+    /**
+     * 回合推进与 AI / 双人切换调度
+     */
+    function advanceTurn() {
+      if (state.isGameOver) return;
+
+      if (state.mode === 'ai') {
+        if (state.currentTurn === 0) {
+          state.currentTurn = 1;
+          state.isAnimating = true;
+          renderAll();
+          setTimeout(() => {
+            executeAiTurn();
+          }, 1150);
+        } else {
+          state.currentTurn = 0;
+          state.turnNumber++;
+          state.isAnimating = false;
+          renderAll();
+        }
+      } else {
+        // 双人本地模式：弹出防偷看交接遮罩
+        const nextPlayer = state.currentTurn === 0 ? 1 : 0;
+        if (nextPlayer === 0) state.turnNumber++;
+        state.currentTurn = nextPlayer;
+        renderAll();
+
+        const overlay = document.getElementById('passDeviceOverlay');
+        document.getElementById('passDeviceTitle').textContent = `请将设备交给 玩家 ${nextPlayer + 1}`;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+    }
+
+    function confirmPassDevice() {
+      const overlay = document.getElementById('passDeviceOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      renderAll();
+    }
+
+    /**
+     * ============================================================================
+     * 智能 AI 推理引擎
+     * ============================================================================
+     */
+    function pruneAiCandidatesByCardCounts() {
+      // AI 能看到的牌：玩家0的全部5张牌 + 公共明牌区
+      const aiVisible = [...state.hands[0], ...state.publicPool];
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      aiVisible.forEach(n => counts[n]++);
+
+      for (let num = 1; num <= 5; num++) {
+        // 如果某个数字已经现身 5 张，说明 AI 手里绝对不可能有该数字
+        if (counts[num] >= 5) {
+          state.aiCandidates.forEach(set => set.delete(num));
+        }
+      }
+
+      // 如果 AI 已经确定了某几个槽位（候选集 size === 1），累计确定张数达到剩余上限时也可排除
+      let changed = true;
+      while (changed) {
+        changed = false;
+        const confirmedCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        state.aiCandidates.forEach(set => {
+          if (set.size === 1) {
+            const val = [...set][0];
+            confirmedCounts[val]++;
+          }
+        });
+
+        for (let num = 1; num <= 5; num++) {
+          if (counts[num] + confirmedCounts[num] >= 5) {
+            state.aiCandidates.forEach(set => {
+              if (set.size > 1 && set.has(num)) {
+                set.delete(num);
+                changed = true;
+              }
+            });
+          }
+        }
+      }
+    }
+
+    function executeAiTurn() {
+      if (state.isGameOver) return;
+
+      pruneAiCandidatesByCardCounts();
+
+      // 1. 评估 AI 当前猜测把握（若全部 5 个槽位候选集大小为 1，或平均候选数 <= 1.2 且回合 >= 5，尝试宣告 Got Five!）
+      const allSolved = state.aiCandidates.every(set => set.size === 1);
+      const totalCandidates = state.aiCandidates.reduce((acc, s) => acc + s.size, 0);
+
+      if (allSolved || (totalCandidates <= 6 && state.turnNumber >= 6 && Math.random() < 0.65)) {
+        const aiGuess = state.aiCandidates.map(set => {
+          const arr = [...set];
+          return arr[Math.floor(Math.random() * arr.length)];
+        });
+
+        const isCorrect = aiGuess.every((val, idx) => val === state.hands[1][idx]);
+        addLog(`🚨 AI 喊出了「Got Five!」并提交猜测：[${aiGuess.join(', ')}]`, 'system');
+
+        state.isAnimating = false;
+        endGameWithResult(isCorrect ? 1 : 0, isCorrect ? 'ai_win' : 'ai_fail', aiGuess);
+        return;
+      }
+
+      // 2. 寻找候选集大于 1 的未确定槽位，尝试通过向玩家手牌提问来二分排除
+      const unsolvedIndices = [];
+      state.aiCandidates.forEach((set, idx) => {
+        if (set.size > 1) unsolvedIndices.push(idx);
+      });
+
+      const playerHand = state.hands[0]; // AI 可以看见玩家的 5 张牌
+      let bestMove = null;
+      let bestScore = -1;
+
+      unsolvedIndices.forEach(aiSlot => {
+        const candSet = state.aiCandidates[aiSlot];
+        playerHand.forEach((pVal, pSlot) => {
+          // 评估提问 'greater' 的信息增益（越接近平分候选集越好）
+          let greaterCount = 0;
+          let notGreaterCount = 0;
+          candSet.forEach(c => {
+            if (c > pVal) greaterCount++;
+            else notGreaterCount++;
+          });
+          if (greaterCount > 0 && notGreaterCount > 0) {
+            const score = Math.min(greaterCount, notGreaterCount) * 2 + 1;
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = { aiSlot, pSlot, pVal, qType: 'greater' };
+            }
+          }
+
+          // 评估提问 'equal' 的信息增益
+          if (candSet.has(pVal) && candSet.size <= 3) {
+            const score = candSet.size === 2 ? 3.5 : 2.2;
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = { aiSlot, pSlot, pVal, qType: 'equal' };
+            }
+          }
+        });
+      });
+
+      // 3. 如果找到了高价值提问，则执行提问；否则如果暗牌堆还有牌，则翻开暗牌
+      if (bestMove && bestScore >= 2) {
+        const { aiSlot, pSlot, pVal, qType } = bestMove;
+        const aiRealVal = state.hands[1][aiSlot];
+
+        if (qType === 'greater') {
+          const ans = aiRealVal > pVal;
+          // 缩减 AI 候选集
+          for (let n = 1; n <= 5; n++) {
+            if (ans && n <= pVal) state.aiCandidates[aiSlot].delete(n);
+            if (!ans && n > pVal) state.aiCandidates[aiSlot].delete(n);
+          }
+          const msg = `AI 问你：「我的 #${aiSlot + 1} 是否大于你的 #${pSlot + 1}（数字 ${pVal}）？」 → ${ans ? '是，更大' : '否，更小或相等'}`;
+          addLog(`🤖 ${msg}`, 'ai');
+          updateAiSpeech(msg);
+        } else {
+          const ans = aiRealVal === pVal;
+          if (ans) {
+            state.aiCandidates[aiSlot] = new Set([pVal]);
+          } else {
+            state.aiCandidates[aiSlot].delete(pVal);
+          }
+          const msg = `AI 问你：「我的 #${aiSlot + 1} 是否等于你的 #${pSlot + 1}（数字 ${pVal}）？」 → ${ans ? '是，相同' : '否，不同'}`;
+          addLog(`🤖 ${msg}`, 'ai');
+          updateAiSpeech(msg);
+        }
+
+        pruneAiCandidatesByCardCounts();
+      } else if (state.deck.length > 0) {
+        const drawn = state.deck.pop();
+        state.publicPool.push(drawn);
+        pruneAiCandidatesByCardCounts();
+
+        const msg = `AI 翻开了中央暗牌堆，亮出了一张【${drawn}】！`;
+        addLog(`🤖 ${msg}`, 'ai');
+        updateAiSpeech(`${msg} 轮到你行动了！`);
+      } else {
+        // 牌堆已空且无高分提问，AI 强制在现有候选中猜牌
+        const aiGuess = state.aiCandidates.map(set => [...set][0]);
+        const isCorrect = aiGuess.every((val, idx) => val === state.hands[1][idx]);
+        state.isAnimating = false;
+        endGameWithResult(isCorrect ? 1 : 0, isCorrect ? 'ai_win' : 'ai_fail', aiGuess);
+        return;
+      }
+
+      advanceTurn();
+    }
+
+    /**
+     * ============================================================================
+     * 终局宣告（Got Five!）弹窗与结算验证
+     * ============================================================================
+     */
+    function openGuessModal() {
+      if (!isLocalClientTurn()) return;
+      const activePlayer = getLocalPlayerIndex();
+
+      // 默认预填玩家在逻辑笔记中已经“锁定(2)”的数字，方便操作
+      state.guessSelections = [null, null, null, null, null];
+      for (let idx = 0; idx < 5; idx++) {
+        for (let n = 1; n <= 5; n++) {
+          if (state.notes[activePlayer][idx][n] === 2) {
+            state.guessSelections[idx] = n;
+          }
+        }
+      }
+
+      renderGuessSlots();
+      const modal = document.getElementById('guessModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    async function submitGotFiveGuess() {
+      if (state.guessSelections.some(v => v === null)) return;
+
+      const activePlayer = getLocalPlayerIndex();
+      const oppPlayer = activePlayer === 0 ? 1 : 0;
+      const realHand = state.hands[activePlayer];
+
+      const isAllCorrect = state.guessSelections.every((val, idx) => val === realHand[idx]);
+      closeGuessModal();
+
+      const winnerIdx = isAllCorrect ? activePlayer : oppPlayer;
+      const reasonType = isAllCorrect ? 'player_win' : 'player_fail';
+
+      if (state.mode === 'online') {
+        const actorName = activePlayer === 0 ? (window.onlineCtx.roomData?.hostName || '房主') : (window.onlineCtx.roomData?.guestName || '客座玩家');
+        const logText = isAllCorrect
+          ? `🏆 ${actorName} 喊出「Got Five!」并全部猜中 [${state.guessSelections.join(', ')}]！`
+          : `💥 ${actorName} 喊出「Got Five!」但猜错 [${state.guessSelections.join(', ')}]，直接淘汰！`;
+        const newLogs = [{ text: logText, category: 'system', turn: state.turnNumber }, ...state.logs];
+
+        await window.pushOnlineRoomUpdate({
+          status: 'finished',
+          logsJson: JSON.stringify(newLogs),
+          speechText: logText,
+          resultJson: JSON.stringify({
+            winnerIdx,
+            reasonType,
+            submittedGuess: state.guessSelections,
+            declarerIdx: activePlayer
+          })
+        });
+        return;
+      }
+
+      if (isAllCorrect) {
+        endGameWithResult(activePlayer, 'player_win', state.guessSelections);
+      } else {
+        endGameWithResult(oppPlayer, 'player_fail', state.guessSelections);
+      }
+    }
+
+    /**
+     * 游戏结束与复盘界面渲染
+     */
+    function endGameWithResult(winnerIdx, reasonType, submittedGuess, fromOnlineSync = false) {
+      state.isGameOver = true;
+      renderAll();
+
+      const modal = document.getElementById('gameOverModal');
+      const emoji = document.getElementById('resultEmoji');
+      const title = document.getElementById('resultTitle');
+      const subtitle = document.getElementById('resultSubtitle');
+      const playAgainBtn = document.getElementById('btnPlayAgain');
+
+      const localIdx = getLocalPlayerIndex();
+
+      if (state.mode === 'online') {
+        const room = window.onlineCtx?.roomData;
+        const winnerName = winnerIdx === 0 ? (room?.hostName || '房主') : (room?.guestName || '客座玩家');
+        const isLocalWin = winnerIdx === localIdx;
+
+        emoji.textContent = isLocalWin ? '🎉' : '💔';
+        title.textContent = isLocalWin ? `太棒了！你（${winnerName}）赢得了本局！` : `${winnerName} 赢得了本局胜利！`;
+        subtitle.textContent = reasonType === 'player_win'
+          ? `精准喊出 Got Five! [${submittedGuess.join(', ')}]，5 张底牌分毫不差！`
+          : `宣告者提交 [${submittedGuess.join(', ')}] 出现错误，对手自动获胜！`;
+
+        if (isLocalWin) triggerConfetti();
+
+        if (window.onlineCtx?.role === 'host') {
+          playAgainBtn.disabled = false;
+          playAgainBtn.textContent = '🔄 房主点击开启下一局';
+        } else {
+          playAgainBtn.disabled = true;
+          playAgainBtn.textContent = '等待房主开启下一局...';
+        }
+      } else {
+        playAgainBtn.disabled = false;
+        playAgainBtn.textContent = '再来一局';
+
+        if (reasonType === 'player_win') {
+          emoji.textContent = '🎉';
+          const winnerName = state.mode === 'ai' ? '你' : `玩家 ${winnerIdx + 1}`;
+          title.textContent = `推理完美！${winnerName}喊出了 Got Five!`;
+          subtitle.textContent = '5 个位置的数字分毫不差，逻辑推理大获全胜！';
+          triggerConfetti();
+        } else if (reasonType === 'player_fail') {
+          emoji.textContent = '💥';
+          title.textContent = '宣告失误！未能匹配全部底牌';
+          subtitle.textContent = `你的提交：[${submittedGuess.join(', ')}]，只要错 1 张即直接淘汰！`;
+        } else if (reasonType === 'ai_win') {
+          emoji.textContent = '🤖';
+          title.textContent = 'AI 抢先一步喊出了 Got Five!';
+          subtitle.textContent = `AI 精准推演出了自己的全部底牌 [${submittedGuess.join(', ')}]，本局 AI 获胜。`;
+        } else if (reasonType === 'ai_fail') {
+          emoji.textContent = '🥳';
+          title.textContent = 'AI 猜牌翻车，你躺赢获胜！';
+          subtitle.textContent = `AI 贸然喊出 [${submittedGuess.join(', ')}] 出现错误，直接淘汰！`;
+          triggerConfetti();
+        }
+      }
+
+      // 渲染双方底牌复盘对比
+      const p1Container = document.getElementById('revealP1Cards');
+      const p2Container = document.getElementById('revealP2Cards');
+
+      if (state.mode === 'online') {
+        const room = window.onlineCtx?.roomData;
+        document.getElementById('revealP1Label').textContent = `${room?.hostName || '房主'} 真实底牌 (#1 ~ #5)`;
+        document.getElementById('revealP2Label').textContent = `${room?.guestName || '客座玩家'} 真实底牌 (#1 ~ #5)`;
+      } else {
+        document.getElementById('revealP1Label').textContent = state.mode === 'ai' ? '你的真实底牌 (#1 ~ #5)' : '玩家 1 真实底牌 (#1 ~ #5)';
+        document.getElementById('revealP2Label').textContent = state.mode === 'ai' ? 'AI 对手真实底牌 (#1 ~ #5)' : '玩家 2 真实底牌 (#1 ~ #5)';
+      }
+
+      p1Container.innerHTML = state.hands[0].map((num, idx) => `
+        <div class="aspect-[3/4] rounded-xl border-2 card-color-${num} flex flex-col items-center justify-center relative">
+          <span class="absolute top-1 left-1.5 text-[10px] font-black opacity-80">#${idx + 1}</span>
+          <span class="text-xl sm:text-2xl font-black">${num}</span>
+        </div>
+      `).join('');
+
+      p2Container.innerHTML = state.hands[1].map((num, idx) => `
+        <div class="aspect-[3/4] rounded-xl border-2 card-color-${num} flex flex-col items-center justify-center relative">
+          <span class="absolute top-1 left-1.5 text-[10px] font-black opacity-80">#${idx + 1}</span>
+          <span class="text-xl sm:text-2xl font-black">${num}</span>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function handlePlayAgainClick() {
+      if (state.mode === 'online') {
+        if (window.onlineCtx && window.onlineCtx.role === 'host') {
+          window.hostStartOnlineGame();
+        }
+      } else {
+        startNewGame();
+      }
+    }
+
+    // 在线大厅与复制房间码工具函数
+    function openOnlineLobbyModal() {
+      const m = document.getElementById('onlineLobbyModal');
+      const nickInput = document.getElementById('onlineNicknameInput');
+      if (nickInput && !nickInput.value && window.onlineCtx) {
+        nickInput.value = window.onlineCtx.nickname;
+      }
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeOnlineLobbyModal() {
+      const m = document.getElementById('onlineLobbyModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function copyRoomCode() {
+      const code = window.onlineCtx?.roomCode;
+      if (!code) return;
+      const tempInput = document.createElement('input');
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      updateAiSpeech(`📋 已复制房间号【${code}】，快发送给好友加入对战！`);
+    }
+
+    function triggerConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 90,
+          spread: 75,
+          origin: { y: 0.6 }
+        });
+      }
+    }
+
+    /**
+     * 日志与播报辅助函数
+     */
+    function addLog(text, category = 'system') {
+      state.logs.unshift({ text, category, turn: state.turnNumber });
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('logListContainer');
+      container.innerHTML = state.logs.map(item => {
+        let style = 'bg-slate-50 border-slate-200/70 text-slate-700';
+        if (item.category === 'ask') style = 'bg-indigo-50/70 border-indigo-100 text-indigo-900';
+        if (item.category === 'ai') style = 'bg-amber-50/80 border-amber-200/70 text-amber-900';
+        if (item.category === 'system') style = 'bg-emerald-50/70 border-emerald-200/70 text-emerald-900 font-semibold';
+
+        return `
+          <div class="p-2 rounded-xl border ${style} leading-relaxed">
+            <span class="text-[10px] font-black opacity-50 mr-1">[T${item.turn}]</span>
+            <span>${item.text}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateAiSpeech(text) {
+      const el = document.getElementById('aiSpeechText');
+      el.textContent = text;
+    }
+
+    // 规则与确认弹窗控制
+    function openRulesModal() {
+      const m = document.getElementById('rulesModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeRulesModal() {
+      const m = document.getElementById('rulesModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function confirmRestart() {
+      const m = document.getElementById('confirmRestartModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeConfirmRestart() {
+      const m = document.getElementById('confirmRestartModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // 页面加载完成后启动首局
+    window.addEventListener('DOMContentLoaded', () => {
+      startNewGame();
+    });
+  </script>
+</body>
+</html>
