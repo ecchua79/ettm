@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金字塔围棋 · PYRAMID GO</title>
+<style>
+  :root{
+    --gold:#d9b45b; --gold-dim:#9c7c38; --gold-soft:rgba(217,180,91,.18);
+    --bg:#101013; --panel:#1b1c21; --panel2:#22242a; --line:#32353d;
+    --text:#e9e6dd; --muted:#8f929b; --white-piece:#f1ead9; --black-piece:#26262c;
+    --ok:#7ec98a; --warn:#e0a35c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 700px at 20% -10%, #2a2b31 0%, transparent 60%),
+      radial-gradient(900px 600px at 110% 110%, #2c2a26 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,Segoe UI,sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:1200px;margin:0 auto;padding:16px 16px 40px}
+  header{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:6px 4px 14px}
+  header h1{font-size:30px;margin:0;letter-spacing:.12em;font-weight:800}
+  header .en{font-family:Georgia,"Times New Roman",serif;font-size:13px;letter-spacing:.42em;color:var(--gold);text-transform:uppercase}
+  header .tag{font-size:13px;color:var(--muted);letter-spacing:.08em}
+  header .spacer{flex:1}
+  .pill{border:1px solid var(--gold-dim);color:var(--gold);border-radius:999px;padding:4px 12px;font-size:12px;letter-spacing:.1em;background:var(--gold-soft)}
+
+  .layout{display:grid;grid-template-columns:minmax(340px,1fr) 352px;gap:18px;align-items:start}
+  @media (max-width:960px){.layout{grid-template-columns:1fr}}
+
+  .card{background:linear-gradient(180deg,var(--panel) 0%,#17181c 100%);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .board-card{padding:14px;background:
+      linear-gradient(180deg,#33343a 0%,#24252a 60%,#1d1e22 100%);
+    border:1px solid #3d3f47;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 20px 46px rgba(0,0,0,.5)}
+  .board-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font-size:13px;color:var(--muted)}
+  .board-head .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+  #board{display:block;width:100%;height:auto;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #board .cell{cursor:pointer}
+  #board .cell:hover .tri{filter:brightness(1.12)}
+
+  .side{display:flex;flex-direction:column;gap:14px}
+  .turn{display:flex;align-items:center;gap:12px;padding:14px 16px}
+  .turn .stone{width:38px;height:38px;border-radius:50%;flex:0 0 auto;box-shadow:0 4px 10px rgba(0,0,0,.5), inset 0 -3px 8px rgba(0,0,0,.35)}
+  .turn .stone.w{background:radial-gradient(circle at 34% 30%, #fffdf6, #e6dfcc 60%, #bdb49c)}
+  .turn .stone.b{background:radial-gradient(circle at 34% 30%, #5b5b66, #26262c 60%, #111116)}
+  .turn .txt b{font-size:17px;letter-spacing:.06em}
+  .turn .txt span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+
+  .stats{padding:6px 16px 14px}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #2c2e35;font-size:13px}
+  .row:last-child{border-bottom:0}
+  .row .lbl{color:var(--muted)}
+  .row .val b{font-variant-numeric:tabular-nums;font-size:15px}
+  .wcol{color:#f3ecd9}.bcol{color:#a9aab4}
+  .bar{height:6px;border-radius:4px;background:#2a2c33;overflow:hidden;margin:2px 0 8px;display:flex}
+  .bar i{display:block;height:100%}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 16px}
+  .btns .wide{grid-column:1/-1}
+  button{font:inherit;color:var(--text);background:#26282f;border:1px solid #3a3d46;border-radius:9px;padding:9px 10px;cursor:pointer;transition:.15s;font-size:13px;letter-spacing:.04em}
+  button:hover:not(:disabled){background:#31343d;border-color:var(--gold-dim);color:#fff}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.primary{background:linear-gradient(180deg,#3a321f,#2a2517);border-color:var(--gold-dim);color:var(--gold)}
+  button.primary:hover:not(:disabled){background:linear-gradient(180deg,#4a3f26,#332c1a)}
+  button.danger:hover:not(:disabled){border-color:#a34a4a;color:#ffb4b4}
+  select{font:inherit;background:#26282f;color:var(--text);border:1px solid #3a3d46;border-radius:9px;padding:9px;width:100%}
+
+  .logcard{padding:12px 16px 14px}
+  .logcard h3{margin:0 0 8px;font-size:13px;letter-spacing:.14em;color:var(--gold);font-weight:600}
+  .log{max-height:220px;overflow:auto;font-size:12.5px;line-height:1.75;color:#c9c7c0;font-variant-numeric:tabular-nums}
+  .log div{border-bottom:1px solid #23252b;padding:2px 0}
+  .log div:last-child{border-bottom:0}
+  .log .w{color:#f3ecd9}.log .b{color:#a9aab4}
+
+  .modal{position:fixed;inset:0;background:rgba(8,8,10,.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal.show{display:flex}
+  .modal .box{max-width:720px;width:100%;max-height:86vh;overflow:auto;background:linear-gradient(180deg,#202126,#17181c);border:1px solid var(--gold-dim);border-radius:16px;padding:24px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .modal h2{margin:0 0 4px;font-size:20px;letter-spacing:.1em;color:var(--gold)}
+  .modal h4{margin:18px 0 6px;font-size:14px;letter-spacing:.1em;color:var(--gold)}
+  .modal p,.modal li{font-size:13.5px;line-height:1.85;color:#d6d3cb}
+  .modal ol,.modal ul{margin:6px 0;padding-left:20px}
+  .modal code{background:#0f1013;border:1px solid #2c2e35;padding:1px 6px;border-radius:5px;font-size:12.5px;color:#e7d9b0}
+  .modal .note{background:rgba(217,180,91,.07);border:1px solid rgba(217,180,91,.25);border-radius:10px;padding:10px 14px;margin-top:14px;font-size:12.5px;line-height:1.8;color:#cfc4a4}
+  .modal .close{float:right}
+  .tip{font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#1d1f24;border:1px solid var(--gold-dim);color:var(--gold);padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.28s;z-index:80}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="en">Pyramid Go</div>
+      <h1>金字塔围棋</h1>
+    </div>
+    <div class="tag">19 个棋盘板块 · 114 个落子位 · 36 枚棋子<br>智慧与策略的巅峰对决</div>
+    <div class="spacer"></div>
+    <div class="pill" id="modePill">双人对战</div>
+  </header>
+
+  <div class="layout">
+    <!-- ============ 棋盘 ============ -->
+    <div class="board-card">
+      <div class="board-head"><span class="dot"></span><span id="boardTip">黑方先行 · 点击自己的棋子，再点击高亮落点</span></div>
+      <svg id="board" viewBox="-210 -225 420 450" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tip">提示：白色棋子只能走到<b>相邻的浅色三角区</b>，黑色棋子只能走到<b>相邻的深色三角区</b>；三角区之间只要<b>共一个顶点</b>即视为“周围相邻”。</div>
+    </div>
+
+    <!-- ============ 侧栏 ============ -->
+    <div class="side">
+      <div class="card turn">
+        <div class="stone b" id="turnStone"></div>
+        <div class="txt"><b id="turnName">黑方走棋</b><span id="turnSub">先手</span></div>
+      </div>
+
+      <div class="card stats">
+        <div class="row"><span class="lbl">场上棋子</span><span class="val"><b class="wcol" id="sWPieces">0</b> <span class="muted">/</span> <b class="bcol" id="sBPieces">0</b></span></div>
+        <div class="row"><span class="lbl">收集板块（土地）</span><span class="val"><b class="wcol" id="sWBlocks">0</b> <span class="muted">/</span> <b class="bcol" id="sBBlocks">0</b></span></div>
+        <div class="row"><span class="lbl">被提走棋子</span><span class="val"><b class="wcol" id="sWCap">0</b> <span class="muted">/</span> <b class="bcol" id="sBCap">0</b></span></div>
+        <div class="bar"><i id="barW" style="background:#e8e0cb"></i><i id="barB" style="background:#3a3a44"></i></div>
+        <div class="row"><span class="lbl">积分（棋子 + 板块×3）</span><span class="val"><b class="wcol" id="sWScore">0</b> <span class="muted">/</span> <b class="bcol" id="sBScore">0</b></span></div>
+      </div>
+
+      <div class="card">
+        <div class="btns">
+          <button id="btnExchange" class="primary wide">板块交换（用 2 块土地移除对方一子）</button>
+          <button id="btnUndo">悔棋</button>
+          <button id="btnResign" class="danger">认输</button>
+          <button id="btnRestart" class="wide">重新开局</button>
+          <select id="selMode" class="wide">
+            <option value="pvp">双人对战（本地）</option>
+            <option value="aiW">人机对战：AI 执白</option>
+            <option value="aiB">人机对战：AI 执黑</option>
+          </select>
+          <button id="btnRules" class="wide">规则说明</button>
+        </div>
+      </div>
+
+      <div class="card logcard">
+        <h3>行棋记录</h3>
+        <div class="log" id="log"><div style="color:#8f929b">— 棋局尚未开始 —</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 规则弹窗 ============ -->
+<div class="modal" id="rulesModal">
+  <div class="box">
+    <button class="close" id="btnCloseRules">关闭</button>
+    <h2>金字塔围棋 · 标准规则</h2>
+    <p style="margin-top:0;color:#a8a69e">本说明依据产品说明书整理。说明书中部分表述较为简略，凡是需要具体化的地方均在下方 <b style="color:var(--gold)">「实现约定」</b> 中标出。</p>
+
+    <h4>一、准备设置</h4>
+    <ul>
+      <li>棋盘由 <b>19 个六边形板块</b>组成，排成一个大六边形；每个板块分为 6 个三角区（3 浅 3 深），共 <b>114 个落子位</b>。</li>
+      <li>棋子共 <b>36 枚</b>，黑白各 18 枚；白色棋子落在浅色三角区，黑色棋子落在深色三角区。</li>
+      <li>初始摆子：除中心板块外，<b>18 个板块各放 2 枚棋子</b>，中心板块留空，整体左右镜像对称（与说明书“准备设置”示意图一致）。</li>
+      <li>标准规则使用全部 36 枚棋子与 19 个棋盘板块。</li>
+    </ul>
+
+    <h4>二、走棋规则</h4>
+    <ul>
+      <li>黑白双方轮流进行，<b>黑方先行</b>，每次移动一枚棋子。</li>
+      <li>白色棋子只能移动到周围相邻的<b>浅色区域</b>，黑色棋子只能移动到周围相邻的<b>深色区域</b>。</li>
+      <li>“相邻”指三角区之间<b>共一个顶点</b>（角相邻）：一个位于棋盘内部的三角区，共有 6 个同色的角相邻位置；靠近棋盘边缘时可走位置相应减少。</li>
+      <li>不得走成自杀手：移动后己方棋子若完全无气，则该步非法。</li>
+    </ul>
+
+    <h4>三、吃子规则</h4>
+    <ul>
+      <li>借鉴围棋规则：当一方棋子被<b>完全包围</b>（所有相邻边位都被对方占据）时，该子被捕获并立即移除。</li>
+      <li>边界上的三角区只有 2 个相邻边位，因此<b>两子围</b>即可提子；棋盘内部三角区有 3 个相邻边位，需要<b>三子围</b>。</li>
+      <li>同色相连的棋子作为<b>一整块</b>一起被提走。</li>
+    </ul>
+
+    <h4>四、板块移除与收集</h4>
+    <ul>
+      <li>某板块的棋子全部移走（变空）时即刻判定：如果它与棋盘的连接<b>不超过 3 条相邻边</b>（孤岛状态），该板块必须从棋盘移除，<b>造成该板块空白的一方收集它</b>。</li>
+      <li>连接边＝该板块与<b>仍在棋盘上</b>的相邻板块之间的公共边；空白板块仍在盘上，因此仍算连接。</li>
+      <li>如果连接边<b>彼此分散</b>（桥岛状态，起到连接棋盘的作用），板块<b>无需移除</b>。</li>
+      <li>移除后可能<b>连锁触发</b>相邻板块达到移除条件，玩家继续收集（示意图中的“板块1 → 板块2”）。</li>
+      <li>判定只在板块变空时以及连锁移除时进行：不会因为旁边棋子的走动而回头移除先前已判定的板块。</li>
+    </ul>
+
+    <h4>五、板块交换（以地换人）</h4>
+    <ul>
+      <li>每个回合，玩家可使用 <b>2 块</b>已收集的棋盘板块，<b>使对方移除任意一枚棋子</b>。</li>
+      <li>手中有多少板块不限，但每回合只能这样移除对方<b>一枚</b>棋子；动作完成后，玩家<b>本回合不能再移动己方棋子</b>。</li>
+    </ul>
+
+    <h4>六、每回合可执行的操作</h4>
+    <ol>
+      <li>移动一个棋子；</li>
+      <li>满足条件时移除并收集空白的棋盘板块；</li>
+      <li>如果满足条件，移除所有被捕获的棋子；</li>
+      <li>（可选）用 2 块板块交换，移除对方任意一枚棋子。</li>
+    </ol>
+
+    <div class="note">
+      <b>实现约定（说明书未明确 / 表述简略之处）</b><br>
+      ① “板块”按<b>六边形板块</b>计算：六个三角区全部无子的板块才算“空白板块”，并按板块之间的共边关系划分连通区域。<br>
+      ② “3 条相邻边”判定为：该板块与仍在盘上的相邻板块之间的公共边数 ≤ 3，且这些边在六边形的方向上<b>连续</b>（1 条 / 2 条相邻 / 3 条连续）→ 判定为孤岛并移除；边数 ≤ 3 但方向分散 → 判定为桥岛并保留；超过 3 条 → 连接牢固，保留。<br>
+      ③ 吃子采用围棋式<b>整块提子</b>（同色相连的棋子一起被提），无气自杀为非法着法。<br>
+      ④ 你提供的说明书图片中<b>不含胜负判定页</b>，本程序采用的判定是：一方无子可走时终局，按 <code>场上棋子数 + 收集板块数 × 3</code> 计算积分判定胜负，也可随时认输。
+    </div>
+  </div>
+</div>
+
+<!-- ============ 终局弹窗 ============ -->
+<div class="modal" id="overModal">
+  <div class="box" style="max-width:460px;text-align:center">
+    <h2 id="overTitle">对局结束</h2>
+    <p id="overText" style="font-size:14px"></p>
+    <div class="btns" style="padding:6px 0 0">
+      <button id="btnAgain" class="primary wide">再来一局</button>
+      <button id="btnCloseOver" class="wide">查看棋盘</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ===================================================================== -->
+<!-- ========================== 规则引擎（纯逻辑） ========================== -->
+<!-- ===================================================================== -->
+<script id="engine">
+(function (root) {
+'use strict';
+
+const R = 46, SQ3 = Math.sqrt(3);
+/* 六边形板块的 6 个方向（轴向坐标），与六边形的 6 条边一一对应 */
+const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const CX = [1, 0.5, -0.5, -1, -0.5, 0.5];   /* 顶点 cos(60k) */
+const SY = [0, 1, 1, 0, -1, -1];            /* 顶点 sin(60k) 的符号 */
+const ROW_LETTERS = 'ABCDEFGHI';
+const other = c => (c === 'W' ? 'B' : 'W');
+
+/* ---------------- 构建 19 个六边形板块 ---------------- */
+const tiles = [], tileMap = new Map();
+for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) {
+  if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > 2) continue;
+  const t = { q, r, x: 1.5 * R * q, y: SQ3 * R * (r + q / 2), idx: tiles.length, cells: [], label: '' };
+  tiles.push(t); tileMap.set(q + ',' + r, t.idx);
+}
+
+/* ---------------- 114 个三角区（落子位） ---------------- */
+const cells = [];
+tiles.forEach((t, ti) => {
+  for (let s = 0; s < 6; s++) {
+    /* 实物棋盘：偶数扇区为深色、奇数扇区为浅色（顶边三角=深色，与说明书照片一致） */
+    const c = { idx: cells.length, t: ti, s, color: (s % 2 === 0) ? 'D' : 'L' };
+    cells.push(c); t.cells.push(c.idx);
+  }
+});
+
+/* ---------------- 边相邻（用于提子与“气”） ---------------- */
+const edgeNbr = cells.map(() => []);
+cells.forEach(c => {
+  const t = tiles[c.t];
+  edgeNbr[c.idx].push(t.cells[(c.s + 5) % 6], t.cells[(c.s + 1) % 6]);
+  const nb = tileMap.get((t.q + DIRS[c.s][0]) + ',' + (t.r + DIRS[c.s][1]));
+  if (nb !== undefined) edgeNbr[c.idx].push(tiles[nb].cells[(c.s + 3) % 6]);
+});
+
+/* ---------------- 顶点相邻（用于走子）：整数键，精确匹配 ---------------- */
+function vertexKeys(q, r, s) {
+  const s2 = (s + 1) % 6;
+  return [
+    [3 * q, 2 * r + q],                                    /* 板块中心 */
+    [3 * q + 2 * CX[s], 2 * r + q + SY[s]],                 /* 顶点 s */
+    [3 * q + 2 * CX[s2], 2 * r + q + SY[s2]]                /* 顶点 s+1 */
+  ];
+}
+const vmap = new Map();
+cells.forEach(c => {
+  const t = tiles[c.t];
+  vertexKeys(t.q, t.r, c.s).forEach(k => {
+    const key = k[0] + '#' + k[1];
+    if (!vmap.has(key)) vmap.set(key, []);
+    vmap.get(key).push(c.idx);
+  });
+});
+const vertNbr = cells.map(() => []);
+vmap.forEach(list => { for (const i of list) for (const j of list) if (i !== j) vertNbr[i].push(j); });
+
+/* ---------------- 坐标标签 ---------------- */
+(function labelTiles() {
+  const levels = new Map();
+  tiles.forEach(t => {
+    const lv = t.r + t.q / 2;
+    if (!levels.has(lv)) levels.set(lv, []);
+    levels.get(lv).push(t);
+  });
+  [...levels.keys()].sort((a, b) => a - b).forEach((lv, i) => {
+    levels.get(lv).sort((a, b) => a.x - b.x).forEach((t, j) => { t.label = ROW_LETTERS[i] + (j + 1); });
+  });
+})();
+const cellName = i => tiles[cells[i].t].label + '-' + (cells[i].s + 1);
+
+/* ---------------- 初始摆子 ----------------
+   依据说明书“准备设置”示意图还原：36 枚棋子分布在 18 个板块上（每块 2 枚），
+   中心板块留空；白子位于浅色三角区、黑子位于深色三角区，左右镜像对称。 */
+const SETUP_W = [
+  ['0,-2', 3], ['0,-2', 5],
+  ['1,-2', 3],
+  ['-1,-1', 5],
+  ['0,-1', 3], ['0,-1', 5],
+  ['2,-1', 1],
+  ['1,0', 1], ['1,0', 5],
+  ['2,0', 1], ['2,0', 5],
+  ['-2,1', 1],
+  ['-1,1', 1], ['-1,1', 3],
+  ['1,1', 5],
+  ['-2,2', 1], ['-2,2', 3],
+  ['-1,2', 3]
+];
+const SETUP_B = [
+  ['1,-2', 0],
+  ['2,-2', 0], ['2,-2', 4],
+  ['-1,-1', 2],
+  ['1,-1', 0], ['1,-1', 4],
+  ['2,-1', 4],
+  ['-2,0', 2], ['-2,0', 4],
+  ['-1,0', 2], ['-1,0', 4],
+  ['-2,1', 4],
+  ['0,1', 0], ['0,1', 2],
+  ['1,1', 2],
+  ['-1,2', 0],
+  ['0,2', 0], ['0,2', 2]
+];
+function placeSetup(st) {
+  SETUP_W.forEach(([k, s]) => {
+    const ti = tileMap.get(k); if (ti === undefined) return;
+    st.occ[tiles[ti].cells[s]] = 'W';
+  });
+  SETUP_B.forEach(([k, s]) => {
+    const ti = tileMap.get(k); if (ti === undefined) return;
+    st.occ[tiles[ti].cells[s]] = 'B';
+  });
+}
+
+/* ---------------- 状态 ---------------- */
+function newState() {
+  const st = {
+    present: tiles.map(() => true),
+    occ: cells.map(() => null),
+    turn: 'B',
+    blocks: { W: 0, B: 0 },
+    captured: { W: 0, B: 0 },      /* 被提走的棋子数（按颜色） */
+    over: false, result: null,
+    log: [], history: []
+  };
+  placeSetup(st);
+  return st;
+}
+const copyState = st => ({
+  present: st.present.slice(), occ: st.occ.slice(), turn: st.turn,
+  blocks: { W: st.blocks.W, B: st.blocks.B },
+  captured: { W: st.captured.W, B: st.captured.B },
+  over: st.over, result: st.result, log: st.log.slice(), history: st.history
+});
+
+/* ---------------- 基础查询 ---------------- */
+const inBoard = (st, i) => st.present[cells[i].t];
+const pieceCells = (st, color) => cells.filter(c => c.idx >= 0 && st.occ[c.idx] === color && inBoard(st, c.idx)).map(c => c.idx);
+
+function hasLiberty(st, i) {
+  for (const n of edgeNbr[i]) if (inBoard(st, n) && !st.occ[n]) return true;
+  return false;
+}
+function groupOf(st, i) {
+  const color = st.occ[i]; if (!color) return [];
+  const seen = new Set([i]), stack = [i];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const n of edgeNbr[cur]) {
+      if (!inBoard(st, n) || st.occ[n] !== color || seen.has(n)) continue;
+      seen.add(n); stack.push(n);
+    }
+  }
+  return [...seen];
+}
+/* 提子：把没有“气”的对方整块棋子移除；touched 回报受影响的板块 */
+function captureCheck(st, opp, touched) {
+  const done = new Set(); let n = 0;
+  for (const c of cells) {
+    const i = c.idx; if (!inBoard(st, i) || st.occ[i] !== opp || done.has(i)) continue;
+    const g = groupOf(st, i); g.forEach(x => done.add(x));
+    if (g.every(x => !hasLiberty(st, x))) {
+      g.forEach(x => { st.occ[x] = null; if (touched) touched.add(cells[x].t); });
+      n += g.length;
+    }
+  }
+  if (n) st.captured[opp] += n;
+  return n;
+}
+
+/* ---------------- 板块移除与收集 ----------------
+   判定时机：某板块在本次行动后变空时判定一次；之后只有在“移除了相邻板块”时才连锁重判其邻居。
+             （不会因为无关棋子的走动而回头移除早该判定过的板块）
+   连接边：该板块与「仍在棋盘上的」相邻板块之间的公共边。空白板块仍在盘上，因此仍算连接。
+   ≤3 条且相邻（方向连续）→ 孤岛状态，移除并由致空方收集；
+   ≤3 条但方向分散        → 桥岛状态，保留（它还连接着棋盘）；
+   >3 条                  → 连接牢固，保留。 */
+/* 一组“相邻边”是否连续（六边形方向 0..5 上首尾相接） */
+function contiguousDirs(dirs) {
+  if (dirs.length === 0) return true;
+  const set = new Set(dirs);
+  for (let s = 0; s < 6; s++) {
+    let ok = true;
+    for (let k = 0; k < dirs.length; k++) { if (!set.has((s + k) % 6)) { ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
+}
+function tileIsBlank(st, ti) {
+  return st.present[ti] && tiles[ti].cells.every(c => !st.occ[c]);
+}
+function connEdges(st, ti) {
+  const t = tiles[ti], dirs = [];
+  for (let d = 0; d < 6; d++) {
+    const nb = tileMap.get((t.q + DIRS[d][0]) + ',' + (t.r + DIRS[d][1]));
+    if (nb === undefined) continue;        /* 棋盘外沿，不算连接 */
+    if (!st.present[nb]) continue;        /* 已被移除的板块，不再连接 */
+    dirs.push(d);
+  }
+  return dirs;
+}
+/* 移除孤岛状态的空白板块；seeds 为本次需要判定的板块（含连锁） */
+function resolveBlankTiles(st, mover, seeds) {
+  let removedTotal = 0;
+  const queue = (seeds || []).slice();
+  while (queue.length) {
+    const ti = queue.shift();
+    if (ti === undefined || !tileIsBlank(st, ti)) continue;
+    const dirs = connEdges(st, ti);
+    if (dirs.length <= 3 && contiguousDirs(dirs)) {
+      st.present[ti] = false;
+      st.blocks[mover] += 1;
+      removedTotal += 1;
+      /* 连锁：移除本板块后，相邻板块少了一条连接边，需要重新判定 */
+      for (let d = 0; d < 6; d++) {
+        const nb = tileMap.get((tiles[ti].q + DIRS[d][0]) + ',' + (tiles[ti].r + DIRS[d][1]));
+        if (nb !== undefined && st.present[nb]) queue.push(nb);
+      }
+    }
+  }
+  return removedTotal;
+}
+
+/* ---------------- 走子 ---------------- */
+function legalDests(st, from) {
+  if (!inBoard(st, from) || st.occ[from] !== st.turn) return [];
+  const want = st.turn === 'W' ? 'L' : 'D';
+  return vertNbr[from].filter(i => cells[i].color === want && inBoard(st, i) && !st.occ[i]);
+}
+function legalMoves(st, color) {
+  const out = [];
+  const turn = st.turn;
+  st.turn = color;
+  pieceCells(st, color).forEach(from => legalDests(st, from).forEach(to => out.push({ from, to })));
+  st.turn = turn;
+  return out;
+}
+/* 模拟一步，返回新状态（或 null 表示非法） */
+function simulateMove(st, from, to) {
+  const sim = copyState(st);
+  sim.occ[to] = sim.occ[from]; sim.occ[from] = null;
+  const touched = new Set();
+  const cap = captureCheck(sim, other(sim.turn), touched);
+  if (!cap && !hasLiberty(sim, to)) return null;            /* 禁止自杀 */
+  const seeds = [cells[from].t];                            /* 棋子移出的板块 */
+  touched.forEach(t => seeds.push(t));                      /* 被提子而变空的板块 */
+  const removed = resolveBlankTiles(sim, sim.turn, seeds);
+  return { state: sim, cap, removed };
+}
+/* 模拟板块交换 */
+function simulateExchange(st, target) {
+  if (st.blocks[st.turn] < 2) return null;
+  if (!inBoard(st, target) || !st.occ[target] || st.occ[target] === st.turn) return null;
+  const sim = copyState(st);
+  sim.blocks[sim.turn] -= 2;
+  sim.occ[target] = null;
+  sim.captured[sim.turn === 'W' ? 'B' : 'W'] += 1;
+  const removed = resolveBlankTiles(sim, sim.turn, [cells[target].t]);
+  return { state: sim, cap: 1, removed };
+}
+
+/* ---------------- 终局与计分 ---------------- */
+function points(st, color) {
+  const p = pieceCells(st, color).length;
+  return p + st.blocks[color] * 3;
+}
+function checkEnd(st) {
+  if (st.over) return st.result;
+  const w = pieceCells(st, 'W').length, b = pieceCells(st, 'B').length;
+  if (w === 0 && b === 0) { st.over = true; st.result = { winner: 'D', reason: '双方棋子均已消失' }; return st.result; }
+  if (b === 0) { st.over = true; st.result = { winner: 'W', reason: '黑方棋子全部被提走' }; return st.result; }
+  if (w === 0) { st.over = true; st.result = { winner: 'B', reason: '白方棋子全部被提走' }; return st.result; }
+  const wm = legalMoves(st, 'W').length, bm = legalMoves(st, 'B').length;
+  if (wm === 0 && bm === 0) {
+    st.over = true;
+    const pw = points(st, 'W'), pb = points(st, 'B');
+    st.result = { winner: pw === pb ? 'D' : (pw > pb ? 'W' : 'B'), reason: '双方均无棋可走，按积分判定' };
+    return st.result;
+  }
+  return null;
+}
+
+/* ---------------- 简易启发式 AI ---------------- */
+function evalState(st, me) {
+  const opp = other(me);
+  let myP = 0, opP = 0, myLib = 0, opLib = 0;
+  for (const c of cells) {
+    const i = c.idx; if (!inBoard(st, i) || !st.occ[i]) continue;
+    if (st.occ[i] === me) { myP++; myLib += edgeNbr[i].filter(n => inBoard(st, n) && !st.occ[n]).length; }
+    else { opP++; opLib += edgeNbr[i].filter(n => inBoard(st, n) && !st.occ[n]).length; }
+  }
+  return 4 * (myP - opP) + 3 * (st.blocks[me] - st.blocks[opp]) + 0.35 * (myLib - opLib);
+}
+function aiChoose(st, me) {
+  const opts = [];
+  const savedTurn = st.turn; st.turn = me;
+  pieceCells(st, me).forEach(from => {
+    legalDests(st, from).forEach(to => {
+      const r = simulateMove(st, from, to); if (!r) return;
+      let sc = evalState(r.state, me) + r.cap * 9 + r.removed * 4 + Math.random() * 2.5;
+      opts.push({ kind: 'move', from, to, sc });
+    });
+  });
+  if (st.blocks[me] >= 2) {
+    pieceCells(st, other(me)).forEach(target => {
+      const r = simulateExchange(st, target); if (!r) return;
+      const libs = edgeNbr[target].filter(n => inBoard(st, n) && !st.occ[n]).length;
+      let sc = evalState(r.state, me) + 6 + (3 - libs) * 2.5 + Math.random() * 2;
+      opts.push({ kind: 'exchange', target, sc });
+    });
+  }
+  st.turn = savedTurn;
+  if (!opts.length) return null;
+  opts.sort((a, b) => b.sc - a.sc);
+  return opts[0];
+}
+
+const PG = {
+  R, SQ3, DIRS, tiles, tileMap, cells, edgeNbr, vertNbr,
+  newState, copyState, legalDests, legalMoves, simulateMove, simulateExchange,
+  captureCheck, resolveBlankTiles, hasLiberty, groupOf, points, checkEnd, aiChoose, cellName,
+  pieceCells, other, tileIsBlank, connEdges, contiguousDirs,
+  blankTiles: st => tiles.map((t, i) => tileIsBlank(st, i))
+};
+root.PG = PG;
+if (typeof module !== 'undefined' && module.exports) module.exports = PG;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+
+<!-- ===================================================================== -->
+<!-- ============================== 界面逻辑 =============================== -->
+<!-- ===================================================================== -->
+<script id="ui">
+(function () {
+'use strict';
+const PG = window.PG;
+const { R, SQ3, tiles, cells } = PG;
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+let S = PG.newState();
+let sel = null;            /* 已选中的棋子 */
+let lastMove = null;       /* 最后一手 */
+let mode = 'pvp';          /* pvp / aiW / aiB */
+let exchangeMode = false;
+let aiThinking = false;
+
+/* ---------------- 工具 ---------------- */
+const $ = id => document.getElementById(id);
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1900);
+}
+function triPoints(c) {
+  const t = tiles[c.t], a = c.s * Math.PI / 3;
+  return [
+    [t.x, t.y],
+    [t.x + R * Math.cos(a), t.y + R * Math.sin(a)],
+    [t.x + R * Math.cos(a + Math.PI / 3), t.y + R * Math.sin(a + Math.PI / 3)]
+  ];
+}
+function inset(pts, k) {
+  const gx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, gy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+  return pts.map(p => [gx + (p[0] - gx) * k, gy + (p[1] - gy) * k]);
+}
+const ptsStr = pts => pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+
+/* ---------------- SVG defs ---------------- */
+function buildDefs(svg) {
+  const defs = el('defs', {}, svg);
+  const g = (id, stops, x1, y1, x2, y2) => {
+    const lg = el('linearGradient', { id, x1, y1, x2, y2 }, defs);
+    stops.forEach(([o, c, op]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': op === undefined ? 1 : op }, lg));
+  };
+  g('gLight', [['0', '#f8f3e7'], ['1', '#cdc3ab']], '0', '0', '0.6', '1');
+  g('gDark',  [['0', '#262733'], ['1', '#0c0d12']], '0', '0', '0.6', '1');
+  g('gWhite', [['0', '#ffffff'], ['0.5', '#f4f9ff'], ['1', '#c6d3e8']], '0.1', '0', '0.9', '1');
+  g('gBlack', [['0', '#141620'], ['0.5', '#07080d'], ['1', '#000000']], '0.1', '0', '0.9', '1');
+  g('gWhiteFace', [['0', '#ffffff'], ['0.5', '#e8f0fc'], ['1', '#b9c4d9']], '0.2', '0', '0.8', '1');
+  g('gBlackFace', [['0', '#565e7c'], ['0.5', '#242b3d'], ['1', '#0b0e17']], '0.2', '0', '0.8', '1');
+  const rg = el('radialGradient', { id: 'gHole', cx: '0.5', cy: '0.45', r: '0.7' }, defs);
+  el('stop', { offset: '0', 'stop-color': '#0a0a0c' }, rg);
+  el('stop', { offset: '1', 'stop-color': '#1b1c20' }, rg);
+}
+
+/* ---------------- 渲染 ---------------- */
+function render() {
+  const svg = $('board');
+  while (svg.childNodes.length) svg.removeChild(svg.firstChild);
+  buildDefs(svg);
+
+  const gTiles = el('g', {}, svg);
+  const gHoles = el('g', {}, svg);
+  const gMarks = el('g', { 'pointer-events': 'none' }, svg);
+  const gPieces = el('g', { 'pointer-events': 'none' }, svg);
+
+  /* 板块底板 */
+  tiles.forEach(t => {
+    if (!S.present[t.idx]) {
+      const pts = [];
+      for (let k = 0; k < 6; k++) pts.push((t.x + R * Math.cos(k * Math.PI / 3)).toFixed(2) + ',' + (t.y + R * Math.sin(k * Math.PI / 3)).toFixed(2));
+      el('polygon', { points: pts.join(' '), fill: 'url(#gHole)', stroke: 'rgba(217,180,91,.28)', 'stroke-width': 1, 'stroke-dasharray': '5 5' }, gHoles);
+      return;
+    }
+    const hex = [];
+    for (let k = 0; k < 6; k++) hex.push((t.x + R * Math.cos(k * Math.PI / 3)).toFixed(2) + ',' + (t.y + R * Math.sin(k * Math.PI / 3)).toFixed(2));
+    el('polygon', { points: hex.join(' '), fill: '#0e0e11', stroke: 'none', transform: 'translate(0,3)' }, gTiles);
+    el('polygon', { points: hex.join(' '), fill: 'none', stroke: 'rgba(217,180,91,.55)', 'stroke-width': 1.6 }, gTiles);
+  });
+
+  /* 三角区 + 点击热区 */
+  cells.forEach(c => {
+    if (!S.present[c.t]) return;
+    const pts = triPoints(c);
+    const g = el('g', { class: 'cell' }, gTiles);
+    el('polygon', {
+      class: 'tri',
+      points: ptsStr(inset(pts, 0.965)),
+      fill: c.color === 'L' ? 'url(#gLight)' : 'url(#gDark)',
+      stroke: 'rgba(217,180,91,.34)', 'stroke-width': .7
+    }, g);
+    el('polygon', { points: ptsStr(inset(pts, 0.965)), fill: 'transparent', 'pointer-events': 'all', 'data-idx': c.idx }, g);
+    const owner = S.occ[c.idx];
+    const tipTxt = PG.cellName(c.idx) + ' · ' + (c.color === 'L' ? '浅色区' : '深色区') +
+      (owner ? ' · ' + (owner === 'W' ? '白子' : '黑子') : ' · 空');
+    el('title', {}, g).textContent = tipTxt;
+    g.addEventListener('click', () => onCellClick(c.idx));
+  });
+
+  /* 落点提示 */
+  if (sel !== null && !S.over && !exchangeMode) {
+    const dests = PG.legalDests(S, sel);
+    dests.forEach(i => {
+      const pts = inset(triPoints(cells[i]), 0.34);
+      el('circle', { cx: pts[0][0], cy: pts[0][1], r: 6.4, fill: '#ffcf5a', opacity: .95, stroke: '#1a1408', 'stroke-width': 1.6 }, gMarks);
+    });
+    const sp = inset(triPoints(cells[sel]), 0.97);
+    el('polygon', { points: ptsStr(sp), fill: 'none', stroke: '#ffcf5a', 'stroke-width': 3, opacity: 1 }, gMarks);
+  }
+  /* 交换模式下高亮可被移除的对方棋子 */
+  if (exchangeMode && !S.over) {
+    cells.forEach(c => {
+      if (!S.present[c.t] || !S.occ[c.idx] || S.occ[c.idx] === S.turn) return;
+      const pts = inset(triPoints(c), 0.9);
+      el('polygon', { points: ptsStr(pts), fill: 'rgba(224,90,70,.30)', stroke: '#e05a46', 'stroke-width': 2 }, gMarks);
+    });
+  }
+
+  /* 棋子 */
+  cells.forEach(c => {
+    const o = S.occ[c.idx]; if (!o || !S.present[c.t]) return;
+    const pts = inset(triPoints(c), 0.94);     /* 外圈描边 */
+    const body = inset(triPoints(c), 0.76);    /* 塔身 */
+    const g = el('g', { class: 'piece' }, gPieces);
+    /* 落影：向右下投影，制造立体感 */
+    el('polygon', { points: ptsStr(pts.map(p => [p[0] + 2.4, p[1] + 4.0])), fill: 'rgba(0,0,0,.5)' }, g);
+    /* 外圈：白子套黑边、黑子套银白边 —— 与实物一致，且无论落在浅色区还是深色区都压得住 */
+    el('polygon', {
+      points: ptsStr(pts),
+      fill: o === 'W' ? '#0a0a0c' : '#f4f6fb',
+      stroke: o === 'W' ? '#000000' : '#9aa3b8', 'stroke-width': 1.2
+    }, g);
+    /* 塔身 */
+    el('polygon', {
+      points: ptsStr(body),
+      fill: o === 'W' ? 'url(#gWhite)' : 'url(#gBlack)',
+      stroke: o === 'W' ? 'rgba(16,13,7,.95)' : 'rgba(8,10,16,.9)', 'stroke-width': 1.2
+    }, g);
+    /* 立面：向内收缩并微微上移的三角，模拟棱锥高度（白子为受光面，黑子为暗面） */
+    const face = inset(body, 0.58).map(p => [p[0] - 0.5, p[1] - 2.2]);
+    el('polygon', { points: ptsStr(face), fill: o === 'W' ? 'url(#gWhiteFace)' : 'url(#gBlackFace)' }, g);
+    /* 顶面高光 */
+    const apex = inset(body, 0.26).map(p => [p[0] - 0.8, p[1] - 3.2]);
+    el('polygon', {
+      points: ptsStr(apex),
+      fill: o === 'W' ? 'rgba(255,255,255,.99)' : 'rgba(214,218,236,.6)',
+      stroke: o === 'W' ? 'rgba(255,255,255,.95)' : 'rgba(226,230,244,.35)', 'stroke-width': .6
+    }, g);
+  });
+
+  /* 最后一手标记 */
+  if (lastMove !== null && S.present[cells[lastMove].t] && S.occ[lastMove]) {
+    const pts = inset(triPoints(cells[lastMove]), 0.93);
+    el('circle', { cx: pts[0][0], cy: pts[0][1], r: 4.6, fill: 'none', stroke: '#d9b45b', 'stroke-width': 1.6, opacity: .9 }, gMarks);
+  }
+
+  updatePanel();
+}
+
+/* ---------------- 面板 ---------------- */
+function updatePanel() {
+  const wp = PG.pieceCells(S, 'W').length, bp = PG.pieceCells(S, 'B').length;
+  $('sWPieces').textContent = wp; $('sBPieces').textContent = bp;
+  $('sWBlocks').textContent = S.blocks.W; $('sBBlocks').textContent = S.blocks.B;
+  $('sWCap').textContent = S.captured.W; $('sBCap').textContent = S.captured.B;
+  $('sWScore').textContent = PG.points(S, 'W'); $('sBScore').textContent = PG.points(S, 'B');
+  const tot = Math.max(1, wp + bp);
+  $('barW').style.width = (wp / tot * 100) + '%';
+  $('barB').style.width = (bp / tot * 100) + '%';
+
+  const black = S.turn === 'B';
+  $('turnStone').className = 'stone ' + (black ? 'b' : 'w');
+  $('turnName').textContent = black ? '黑方走棋' : '白方走棋';
+  $('turnSub').textContent = S.over ? '对局已结束' :
+    (exchangeMode ? '板块交换模式：点击对方棋子' : (black ? '黑方先行' : '第 ' + (S.log.length + 1) + ' 手'));
+
+  $('btnExchange').disabled = S.over || aiThinking || S.blocks[S.turn] < 2 || exchangeMode;
+  $('btnUndo').disabled = S.history.length === 0;
+  $('btnResign').disabled = S.over;
+
+  const logEl = $('log');
+  if (!S.log.length) { logEl.innerHTML = '<div style="color:#8f929b">— 棋局尚未开始 —</div>'; }
+  else logEl.innerHTML = S.log.map((l, i) => '<div><span style="color:#6e7078">' + (i + 1) + '.</span> ' + l + '</div>').join('');
+
+  const tip = $('boardTip');
+  if (S.over) tip.textContent = '对局结束';
+  else if (exchangeMode) tip.textContent = '板块交换：点击一枚对方棋子将其移除（消耗 2 块土地）';
+  else if (sel !== null) tip.textContent = '已选中 ' + PG.cellName(sel) + ' — 点击高亮位置移动';
+  else tip.textContent = (S.turn === 'B' ? '黑方' : '白方') + '走棋 · 点击自己的棋子，再点击高亮落点';
+}
+
+/* ---------------- 交互 ---------------- */
+function onCellClick(idx) {
+  if (S.over || aiThinking) return;
+  if (exchangeMode) {
+    if (S.occ[idx] && S.occ[idx] !== S.turn) {
+      doExchange(idx);
+    } else { toast('请选择一枚对方棋子'); }
+    return;
+  }
+  const o = S.occ[idx];
+  if (o === S.turn) { sel = (sel === idx ? null : idx); render(); return; }
+  if (sel !== null && PG.legalDests(S, sel).indexOf(idx) >= 0) { doMove(sel, idx); return; }
+  sel = null; render();
+}
+
+function pushHistory() {
+  S.history.push({ present: S.present.slice(), occ: S.occ.slice(), turn: S.turn, blocks: { ...S.blocks }, captured: { ...S.captured }, over: S.over, result: S.result, logLen: S.log.length, lastMove });
+  if (S.history.length > 200) S.history.shift();
+}
+
+function doMove(from, to) {
+  pushHistory();
+  const r = PG.simulateMove(S, from, to);
+  if (!r) { S.history.pop(); toast('这一步不合法（自杀）'); return; }
+  const mover = S.turn;
+  const cap = r.cap, removed = r.removed;
+  S = r.state;
+  sel = null;
+  lastMove = to;
+  let desc = '';
+  if (cap) desc += '，提 ' + (mover === 'W' ? '黑' : '白') + ' ' + cap + ' 子';
+  if (removed) desc += '，收 ' + removed + ' 块板块';
+  S.log.push('<span class="' + (mover === 'W' ? 'w' : 'b') + '">' + (mover === 'W' ? '白' : '黑') + '</span> 移 ' +
+    PG.cellName(from) + ' → ' + PG.cellName(to) + desc);
+  afterTurn(mover);
+}
+
+function doExchange(target) {
+  pushHistory();
+  const r = PG.simulateExchange(S, target);
+  if (!r) { S.history.pop(); toast('板块不足或目标非法'); return; }
+  const mover = S.turn;
+  const removed = r.removed;
+  S = r.state;
+  exchangeMode = false; sel = null;
+  let desc = '，移除对方 1 子';
+  if (removed) desc += '，收 ' + removed + ' 块板块';
+  S.log.push('<span class="' + (mover === 'W' ? 'w' : 'b') + '">' + (mover === 'W' ? '白' : '黑') + '</span> 板块交换 → ' +
+    PG.cellName(target) + desc);
+  toast('板块交换完成');
+  afterTurn(mover);
+}
+
+function afterTurn(mover) {
+  const res = PG.checkEnd(S);
+  if (res) { showOver(res); render(); return; }
+  /* 无棋可走自动停一手 */
+  const legal = PG.legalMoves(S, S.turn).length;
+  if (legal === 0) {
+    const oppHas = PG.legalMoves(S, S.turn === 'W' ? 'B' : 'W').length;
+    if (oppHas === 0) { const r2 = PG.checkEnd(S); showOver(r2 || { winner: 'D', reason: '双方均无棋可走' }); render(); return; }
+    S.log.push('<span style="color:#8f929b">— ' + (S.turn === 'W' ? '白' : '黑') + '方无棋可走，停一手 —</span>');
+  }
+  S.turn = S.turn === 'W' ? 'B' : 'W';
+  render();
+  if (mode !== 'pvp') {
+    const aiColor = mode === 'aiW' ? 'W' : 'B';
+    if (S.turn === aiColor) setTimeout(aiPlay, 420);
+  }
+}
+
+function aiPlay() {
+  if (S.over) return;
+  aiThinking = true; render();
+  setTimeout(() => {
+    aiThinking = false;
+    if (S.over) return;
+    const choice = PG.aiChoose(S, S.turn);
+    if (!choice) { S.turn = S.turn === 'W' ? 'B' : 'W'; render(); return; }
+    if (choice.kind === 'move') doMove(choice.from, choice.to);
+    else doExchange(choice.target);
+  }, 260);
+}
+
+function showOver(res) {
+  if (!res) return;
+  $('overTitle').textContent = res.winner === 'D' ? '和局' : (res.winner === 'W' ? '白方胜！' : '黑方胜！');
+  $('overText').innerHTML = (res.reason || '') + '<br><br>' +
+    '白方 ' + PG.points(S, 'W') + ' 分（棋子 ' + PG.pieceCells(S, 'W').length + ' + 板块 ' + S.blocks.W + '×3）<br>' +
+    '黑方 ' + PG.points(S, 'B') + ' 分（棋子 ' + PG.pieceCells(S, 'B').length + ' + 板块 ' + S.blocks.B + '×3）';
+  $('overModal').classList.add('show');
+}
+
+/* ---------------- 按钮 ---------------- */
+$('btnRules').onclick = () => $('rulesModal').classList.add('show');
+$('btnCloseRules').onclick = () => $('rulesModal').classList.remove('show');
+$('rulesModal').onclick = e => { if (e.target === $('rulesModal')) $('rulesModal').classList.remove('show'); };
+$('btnCloseOver').onclick = () => $('overModal').classList.remove('show');
+$('btnAgain').onclick = () => { $('overModal').classList.remove('show'); restart(); };
+$('btnRestart').onclick = () => { restart(); toast('已重新开局'); };
+function restart() {
+  S = PG.newState(); sel = null; lastMove = null; exchangeMode = false; aiThinking = false;
+  $('overModal').classList.remove('show');
+  render();
+}
+$('btnUndo').onclick = () => {
+  if (!S.history.length) return;
+  const h = S.history.pop();
+  S.present = h.present; S.occ = h.occ; S.turn = h.turn; S.blocks = h.blocks;
+  S.captured = h.captured; S.over = h.over; S.result = h.result;
+  S.log.length = h.logLen; sel = null; lastMove = h.lastMove; exchangeMode = false; aiThinking = false;
+  $('overModal').classList.remove('show');
+  render();
+};
+$('btnResign').onclick = () => {
+  const res = { winner: S.turn === 'W' ? 'B' : 'W', reason: (S.turn === 'W' ? '白' : '黑') + '方认输' };
+  S.over = true; S.result = res;
+  S.log.push('<span style="color:#8f929b">— ' + (S.turn === 'W' ? '白' : '黑') + '方认输 —</span>');
+  showOver(res); render();
+};
+$('btnExchange').onclick = () => {
+  if (S.blocks[S.turn] < 2) { toast('板块不足（需要 2 块）'); return; }
+  exchangeMode = !exchangeMode; sel = null; render();
+};
+$('selMode').onchange = e => {
+  mode = e.target.value;
+  $('modePill').textContent = mode === 'pvp' ? '双人对战' : (mode === 'aiW' ? '人机对战 · AI 执白' : '人机对战 · AI 执黑');
+  restart();
+  if (mode === 'aiB') setTimeout(aiPlay, 500);
+};
+
+/* ---------------- 启动 ---------------- */
+render();
+})();
+</script>
+</body>
+</html>
