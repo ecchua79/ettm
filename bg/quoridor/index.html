@@ -3,13 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>步步为营 - Quoridor 策略对决</title>
+    <title>步步为营 - Quoridor 多人联机与AI对战</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入 Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <style>
-        /* 自定义样式与木质桌游质感 */
         body {
             font-family: 'Noto Sans SC', sans-serif;
             background-color: #1c1917;
@@ -23,7 +22,7 @@
         .wood-board {
             background: linear-gradient(145deg, #d6a26e, #b8814c);
             box-shadow: 
-                0 20px 50px rgba(0, 0, 0, 0.7),
+                0 20px 50px rgba(0, 0, 0, 0.75),
                 inset 0 2px 4px rgba(255, 255, 255, 0.35),
                 inset 0 -4px 8px rgba(78, 46, 18, 0.6);
             border: 6px solid #6b4226;
@@ -38,32 +37,45 @@
 
         /* 可移动高亮提示 */
         .valid-move-cell {
-            background: radial-gradient(circle, rgba(253, 224, 71, 0.55) 0%, rgba(161, 98, 7, 0.3) 100%);
-            box-shadow: inset 0 0 10px rgba(250, 204, 21, 0.8);
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.6) 0%, rgba(161, 98, 7, 0.35) 100%);
+            box-shadow: inset 0 0 10px rgba(250, 204, 21, 0.85);
             cursor: pointer;
         }
         .valid-move-cell:hover {
-            transform: scale(0.95);
-            background: radial-gradient(circle, rgba(253, 224, 71, 0.85) 0%, rgba(202, 138, 4, 0.5) 100%);
+            transform: scale(0.94);
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.9) 0%, rgba(202, 138, 4, 0.55) 100%);
         }
 
-        /* 棋子立体效果 */
-        .pawn-p1 {
+        /* 四色棋子立体效果 */
+        .pawn-1 {
+            /* 1号位：白方（下方出发，目标上边 row=0） */
             background: radial-gradient(circle at 35% 30%, #ffffff, #e2e8f0 55%, #94a3b8 100%);
-            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.55), inset 0 -3px 5px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 5px 9px rgba(0, 0, 0, 0.55), inset 0 -3px 5px rgba(0, 0, 0, 0.25);
             border: 2px solid #f8fafc;
         }
-
-        .pawn-p2 {
+        .pawn-2 {
+            /* 2号位：黑方（上方出发，目标下边 row=8） */
             background: radial-gradient(circle at 35% 30%, #475569, #1e293b 55%, #020617 100%);
-            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.65), inset 0 -3px 5px rgba(255, 255, 255, 0.15);
+            box-shadow: 0 5px 9px rgba(0, 0, 0, 0.65), inset 0 -3px 5px rgba(255, 255, 255, 0.15);
             border: 2px solid #334155;
+        }
+        .pawn-3 {
+            /* 3号位：红方（左侧出发，目标右边 col=8） */
+            background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #991b1b 100%);
+            box-shadow: 0 5px 9px rgba(0, 0, 0, 0.6), inset 0 -3px 5px rgba(0, 0, 0, 0.3);
+            border: 2px solid #fecaca;
+        }
+        .pawn-4 {
+            /* 4号位：蓝方（右侧出发，目标左边 col=0） */
+            background: radial-gradient(circle at 35% 30%, #93c5fd, #3b82f6 55%, #1e40af 100%);
+            box-shadow: 0 5px 9px rgba(0, 0, 0, 0.6), inset 0 -3px 5px rgba(0, 0, 0, 0.3);
+            border: 2px solid #dbeafe;
         }
 
         /* 已放置的实体围墙 */
         .wall-placed {
             background: linear-gradient(135deg, #f59e0b, #b45309);
-            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(254, 243, 199, 0.6);
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(254, 243, 199, 0.6);
             border: 1px solid #78350f;
             z-index: 20;
             pointer-events: none;
@@ -72,7 +84,7 @@
         /* 围墙悬停预览（合法与非法） */
         .wall-preview-valid {
             background: rgba(52, 211, 153, 0.85);
-            box-shadow: 0 0 12px rgba(16, 185, 129, 0.8);
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
             border: 1px solid #059669;
             z-index: 25;
             pointer-events: none;
@@ -80,98 +92,101 @@
 
         .wall-preview-invalid {
             background: rgba(248, 113, 113, 0.85);
-            box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
             border: 1px solid #dc2626;
             z-index: 25;
             pointer-events: none;
         }
 
-        /* 呼吸动画 */
         @keyframes pulseGlow {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.08); }
+            50% { transform: scale(1.1); }
         }
         .active-pawn {
-            animation: pulseGlow 1.8s infinite ease-in-out;
+            animation: pulseGlow 1.6s infinite ease-in-out;
         }
     </style>
 </head>
-<body class="min-h-screen text-stone-100 flex flex-col items-center justify-between py-3 px-3 sm:py-5">
+<body class="min-h-screen text-stone-100 flex flex-col items-center justify-between py-2.5 px-3 sm:py-4">
 
     <!-- 顶部标题与功能栏 -->
-    <header class="w-full max-w-xl flex items-center justify-between gap-2 mb-2">
-        <div class="flex items-center gap-2.5">
+    <header class="w-full max-w-xl flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2">
             <div class="w-9 h-9 rounded-xl bg-amber-600/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-lg shadow-inner">
                 步
             </div>
             <div>
-                <h1 class="text-lg sm:text-xl font-bold tracking-wide text-amber-100 leading-tight">步步为营 <span class="text-xs font-normal text-amber-400/80 ml-1">QUORIDOR</span></h1>
-                <p id="modeSubtitle" class="text-xs text-stone-400">单人模式 · 挑战智能 AI</p>
+                <h1 class="text-base sm:text-lg font-bold tracking-wide text-amber-100 leading-tight">
+                    步步为营 <span class="text-[11px] font-normal text-amber-400/80 ml-1">QUORIDOR</span>
+                </h1>
+                <p id="modeSubtitle" class="text-[11px] text-stone-400">本地单机 · 2人对决</p>
             </div>
         </div>
 
-        <div class="flex items-center gap-2">
-            <!-- 切换模式按钮 -->
-            <button id="toggleModeBtn" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs sm:text-sm font-medium text-amber-200 transition active:scale-95">
-                双人对战
+        <div class="flex items-center gap-1.5">
+            <!-- 联机/模式大厅按钮 -->
+            <button id="openLobbyBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/50 text-xs font-bold text-amber-300 transition active:scale-95 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>联机 / 多人</span>
             </button>
             <!-- 规则说明按钮 -->
             <button id="rulesBtn" class="p-2 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 hover:text-white transition active:scale-95" title="游戏规则">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
             </button>
             <!-- 重新开始按钮 -->
             <button id="restartBtn" class="p-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold transition active:scale-95 shadow-md" title="重新开始">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                 </svg>
             </button>
         </div>
     </header>
 
-    <!-- 玩家 2（上方 / AI）状态栏 -->
-    <div id="p2Card" class="w-full max-w-xl rounded-2xl bg-stone-900/90 border border-stone-800 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300">
-        <div class="flex items-center gap-3">
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full pawn-p2 flex-shrink-0"></div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <span id="p2Name" class="font-bold text-sm sm:text-base text-stone-200">电脑 AI</span>
-                    <span id="p2TurnBadge" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">思考中...</span>
-                </div>
-                <p class="text-[11px] text-stone-400">目标：抵达最下方底线</p>
-            </div>
+    <!-- 房间信息状态条（仅联机模式下显示） -->
+    <div id="roomStatusBar" class="hidden w-full max-w-xl mb-1.5 px-3 py-1.5 rounded-xl bg-stone-900/95 border border-amber-500/40 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2">
+            <span class="text-stone-400">房间号:</span>
+            <strong id="displayRoomCode" class="text-amber-400 font-mono text-sm tracking-wider">----</strong>
+            <button id="copyRoomBtn" class="px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-300 text-[11px] border border-stone-700">复制</button>
         </div>
-        <div class="flex flex-col items-end">
-            <span class="text-[11px] text-stone-400 mb-1">剩余围墙：<strong id="p2WallsCount" class="text-amber-400 text-sm">10</strong></span>
-            <div id="p2WallIcons" class="flex gap-1"></div>
+        <div class="flex items-center gap-2">
+            <span id="mySeatBadge" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium">观战中</span>
+            <button id="leaveRoomBtn" class="text-rose-400 hover:text-rose-300 underline text-[11px]">退出房间</button>
         </div>
     </div>
 
+    <!-- 玩家状态栏容器（自适应 2 人或 4 人紧凑卡片） -->
+    <div id="playersStatusGrid" class="w-full max-w-xl grid grid-cols-2 gap-1.5 sm:gap-2 mb-1.5">
+        <!-- 由 JS 动态渲染 2 或 4 个玩家状态卡 -->
+    </div>
+
     <!-- 动态提示消息条 -->
-    <div class="w-full max-w-xl my-1.5 flex items-center justify-center">
-        <div id="statusBanner" class="px-4 py-1 rounded-full bg-stone-800/90 border border-stone-700/80 text-xs sm:text-sm text-amber-200 font-medium shadow-sm transition-all">
+    <div class="w-full max-w-xl my-1 flex items-center justify-center">
+        <div id="statusBanner" class="px-3.5 py-1 rounded-full bg-stone-800/90 border border-stone-700/80 text-xs text-amber-200 font-medium shadow-sm text-center truncate max-w-full">
             白方回合：点击高亮格子移动，或切换放置围墙
         </div>
     </div>
 
     <!-- 9x9 核心棋盘容器 -->
     <main class="relative flex items-center justify-center w-full max-w-xl my-auto">
-        <div id="boardContainer" class="wood-board rounded-2xl p-2.5 sm:p-4 aspect-square w-full max-w-[460px] relative">
-            <!-- 目标底线视觉引导条 -->
-            <div class="absolute top-1 left-6 right-6 h-1 rounded-full bg-slate-200/40 pointer-events-none" title="白方终点线"></div>
-            <div class="absolute bottom-1 left-6 right-6 h-1 rounded-full bg-slate-900/50 pointer-events-none" title="黑方终点线"></div>
+        <div id="boardContainer" class="wood-board rounded-2xl p-2.5 sm:p-4 aspect-square w-full max-w-[440px] relative">
+            <!-- 四边终点线颜色指示条 -->
+            <div class="absolute top-1 left-6 right-6 h-1 rounded-full bg-slate-100/70 pointer-events-none" title="白方(1号)终点线"></div>
+            <div class="absolute bottom-1 left-6 right-6 h-1 rounded-full bg-slate-950/70 pointer-events-none" title="黑方(2号)终点线"></div>
+            <div id="edgeGoalLeft" class="hidden absolute left-1 top-6 bottom-6 w-1 rounded-full bg-blue-500/75 pointer-events-none" title="蓝方(4号)终点线"></div>
+            <div id="edgeGoalRight" class="hidden absolute right-1 top-6 bottom-6 w-1 rounded-full bg-red-500/75 pointer-events-none" title="红方(3号)终点线"></div>
 
-            <!-- 17x17 网格（9个棋格 + 8个缝隙交错排列） -->
+            <!-- 17x17 静态网格 -->
             <div id="boardGrid" class="w-full h-full grid relative"></div>
-            <!-- 独立围墙渲染层（避免干扰 CSS Grid 轨道布局） -->
+            <!-- 独立围墙渲染层 -->
             <div id="wallLayer" class="absolute inset-2.5 sm:inset-4 pointer-events-none"></div>
         </div>
     </main>
 
-    <!-- 玩家 1（下方）状态栏与操作控制台 -->
-    <div class="w-full max-w-xl mt-2 space-y-2">
-        <!-- 操作模式切换器（移动棋子 / 横向围墙 / 纵向围墙） -->
+    <!-- 底部操作控制台 -->
+    <div class="w-full max-w-xl mt-2">
         <div class="grid grid-cols-3 gap-2 bg-stone-900/90 p-1.5 rounded-2xl border border-stone-800">
             <button id="actionMoveBtn" class="py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 bg-amber-500 text-stone-950 shadow transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
@@ -186,22 +201,89 @@
                 纵向围墙
             </button>
         </div>
+    </div>
 
-        <!-- 玩家 1 信息卡 -->
-        <div id="p1Card" class="rounded-2xl bg-stone-900/90 border-2 border-amber-500/70 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300 shadow-lg shadow-amber-950/20">
-            <div class="flex items-center gap-3">
-                <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full pawn-p1 flex-shrink-0"></div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span id="p1Name" class="font-bold text-sm sm:text-base text-white">白方玩家</span>
-                        <span id="p1TurnBadge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-stone-950">当前回合</span>
-                    </div>
-                    <p class="text-[11px] text-stone-400">目标：抵达最上方底线</p>
-                </div>
+    <!-- 多人联机 & 模式配置大厅弹窗 -->
+    <div id="lobbyModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-stone-900 border border-stone-700 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-3">
+                <h2 class="text-lg font-bold text-amber-300">对局模式与多人联机</h2>
+                <button id="closeLobbyBtn" class="text-stone-400 hover:text-white p-1">✕</button>
             </div>
-            <div class="flex flex-col items-end">
-                <span class="text-[11px] text-stone-400 mb-1">剩余围墙：<strong id="p1WallsCount" class="text-amber-400 text-sm">10</strong></span>
-                <div id="p1WallIcons" class="flex gap-1"></div>
+
+            <!-- 选项卡：本地模式 vs 在线联机 -->
+            <div class="grid grid-cols-2 gap-2 bg-stone-950 p-1 rounded-xl border border-stone-800">
+                <button id="tabLocalBtn" class="py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 transition">本地单机 / 混战</button>
+                <button id="tabOnlineBtn" class="py-1.5 rounded-lg text-xs font-bold text-stone-400 hover:text-white transition">在线好友联机</button>
+            </div>
+
+            <!-- 面板 1：本地模式配置（支持 2人 或 4人，每位玩家可自由切换 人类 / AI） -->
+            <div id="localSetupPanel" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-stone-300 font-medium">对局人数：</span>
+                    <div class="flex gap-2">
+                        <button id="localCount2Btn" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50">2 人局 (10墙)</button>
+                        <button id="localCount4Btn" class="px-3 py-1 rounded-lg text-xs font-bold bg-stone-800 text-stone-400 border border-stone-700">4 人局 (5墙)</button>
+                    </div>
+                </div>
+
+                <div id="localSeatsList" class="space-y-2">
+                    <!-- 动态渲染座位控制（人类 vs AI） -->
+                </div>
+
+                <button id="startLocalGameBtn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm shadow-lg transition">
+                    开始本地对局
+                </button>
+            </div>
+
+            <!-- 面板 2：在线多人联机（创建房间 / 加入房间 / 房间等候厅） -->
+            <div id="onlineSetupPanel" class="hidden space-y-3">
+                <!-- 未进入房间时的入口 -->
+                <div id="onlineEntryView" class="space-y-3">
+                    <div class="p-3 rounded-2xl bg-stone-950/80 border border-stone-800 space-y-2.5">
+                        <p class="text-xs text-stone-300 font-medium">创建新联机房间：</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="createRoom2Btn" class="py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs transition">
+                                创建 2 人房间
+                            </button>
+                            <button id="createRoom4Btn" class="py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition">
+                                创建 4 人房间
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-2xl bg-stone-950/80 border border-stone-800 space-y-2">
+                        <p class="text-xs text-stone-300 font-medium">输入 4 位房间号加入好友：</p>
+                        <div class="flex gap-2">
+                            <input id="joinRoomInput" type="text" maxlength="4" placeholder="例如 4829" class="flex-1 px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-sm text-white font-mono uppercase focus:outline-none focus:border-amber-500">
+                            <button id="joinRoomBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">
+                                加入
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-stone-500 text-center">提示：建房后可将空余座位设为“电脑 AI”，实现多人+AI混合联机！</p>
+                </div>
+
+                <!-- 已在联机房间内时的座位管理视图 -->
+                <div id="onlineRoomView" class="hidden space-y-3">
+                    <div class="flex items-center justify-between bg-stone-950 px-3 py-2 rounded-xl border border-stone-800">
+                        <span class="text-xs text-stone-400">当前房间号：<strong id="lobbyRoomCode" class="text-amber-400 font-mono text-base">----</strong></span>
+                        <button id="lobbyCopyCodeBtn" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs text-amber-200 border border-stone-700">复制房号</button>
+                    </div>
+
+                    <div id="onlineSeatsList" class="space-y-2">
+                        <!-- 实时同步房间内各座位状态（房主可将空位切换为 AI 或空位） -->
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button id="lobbyLeaveBtn" class="px-3 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-rose-400 font-bold text-xs transition">
+                            离开房间
+                        </button>
+                        <button id="startOnlineGameBtn" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-sm shadow-lg transition">
+                            全员就绪 · 开始对局
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -210,14 +292,14 @@
     <div id="rulesModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-stone-900 border border-stone-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-stone-800 pb-3">
-                <h2 class="text-lg font-bold text-amber-300">《步步为营》游戏规则</h2>
+                <h2 class="text-lg font-bold text-amber-300">《步步为营》2人 / 4人 规则</h2>
                 <button id="closeRulesBtn" class="text-stone-400 hover:text-white p-1">✕</button>
             </div>
-            <div class="space-y-3 text-sm text-stone-300 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
-                <p><strong class="text-amber-400">1. 获胜目标：</strong>白方从底线出发，率先抵达<strong>最上方一行</strong>任意一格获胜；黑方从顶线出发，率先抵达<strong>最下方一行</strong>任意一格获胜。</p>
-                <p><strong class="text-amber-400">2. 每回合二选一：</strong>你可以选择<strong>移动棋子</strong>，或者<strong>放置一块围墙</strong>。</p>
-                <p><strong class="text-amber-400">3. 移动与跳棋：</strong>棋子每次上下左右走 1 格（不能穿墙）。若正前方紧邻对手且对手身后无墙，可直接<strong>跳过对手</strong>；若对手身后有墙或已到边缘，则可向对手左右两侧斜跳。</p>
-                <p><strong class="text-amber-400">4. 围墙限制：</strong>每人共有 <strong>10 块</strong>围墙，每块横跨两格边缘。放置围墙时，<span class="text-rose-400 font-bold">绝对不能把任何一方完全围死</span>，必须保留至少一条通往对岸的路径。</p>
+            <div class="space-y-2.5 text-sm text-stone-300 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+                <p><strong class="text-amber-400">1. 获胜目标：</strong>率先抵达正对面底线任意一格者获胜（白方冲顶、黑方冲底、红方冲右、蓝方冲左）。</p>
+                <p><strong class="text-amber-400">2. 围墙数量：</strong><strong>2人对战</strong>每人 <strong>10 块</strong>围墙；<strong>4人混战</strong>每人 <strong>5 块</strong>围墙。</p>
+                <p><strong class="text-amber-400">3. 移动与跳棋：</strong>每次上下左右走 1 格（不可穿墙）。若正前方紧邻其他棋子且其后方无墙/无其他棋子，可直接跳过；若后方受阻，则可向该棋子左右两侧斜跳。</p>
+                <p><strong class="text-amber-400">4. 禁封死规则：</strong>放置围墙时，<span class="text-rose-400 font-bold">必须保证场上所有玩家都至少有一条通往各自终点的可行路径</span>，绝不允许完全围死任何一方。</p>
             </div>
             <button id="gotItBtn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold transition">
                 明白，开始对弈！
@@ -241,14 +323,42 @@
         </div>
     </div>
 
-    <script>
-        /**
-         * 步步为营 (Quoridor) 完整核心逻辑
-         * 包含：9x9 棋盘状态、合法移动与跳棋计算、BFS 连通性校验（禁封死）、Web Audio 音效合成、启发式 AI
-         */
+    <!-- Firebase 实时联机引擎与核心游戏脚本 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ==========================================
-        // 1. 轻量级 Web Audio 音效系统（无外部依赖）
+        // 1. Firebase 初始化与安全鉴权
+        // ==========================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'quoridor-multiplayer-default';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        async function initCloud() {
+            try {
+                if (typeof __firebase_config === 'undefined') return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+            } catch (err) {
+                console.warn("联机服务初始化降级为本地模式:", err);
+            }
+        }
+
+        // ==========================================
+        // 2. 轻量级 Web Audio 音效系统
         // ==========================================
         const SoundFX = (() => {
             let ctx = null;
@@ -273,7 +383,7 @@
                     gain.connect(ctx.destination);
                     osc.start();
                     osc.stop(ctx.currentTime + duration);
-                } catch (e) { /* 忽略音频上下文限制 */ }
+                } catch (e) {}
             }
             return {
                 move: () => playTone(320, 'sine', 0.12, 0.2),
@@ -291,42 +401,58 @@
         })();
 
         // ==========================================
-        // 2. 游戏状态与常量定义
+        // 3. 玩家元信息与棋盘常量
         // ==========================================
         const BOARD_SIZE = 9;
-        const INITIAL_WALLS = 10;
-
-        let gameState = {
-            mode: 'ai', // 'ai' | 'pvp'
-            turn: 1,    // 1 = 白方(下方, 目标 row=0), 2 = 黑方/AI(上方, 目标 row=8)
-            actionMode: 'move', // 'move' | 'wallH' | 'wallV'
-            pawns: {
-                1: { r: 8, c: 4 },
-                2: { r: 0, c: 4 }
-            },
-            wallsLeft: { 1: INITIAL_WALLS, 2: INITIAL_WALLS },
-            // 围墙数组：每个元素为 { r, c, dir: 'H' | 'V' }，其中 r, c ∈ [0, 7] 表示交点坐标
-            walls: [],
-            gameOver: false,
-            aiThinking: false,
-            hoverWall: null // { r, c, dir, valid }
+        const PLAYER_META = {
+            1: { name: '白方', colorClass: 'pawn-1', borderClass: 'border-slate-200', goalText: '冲向最上方', start: { r: 8, c: 4 }, goalCheck: (p) => p.r === 0 },
+            2: { name: '黑方', colorClass: 'pawn-2', borderClass: 'border-slate-500', goalText: '冲向最下方', start: { r: 0, c: 4 }, goalCheck: (p) => p.r === 8 },
+            3: { name: '红方', colorClass: 'pawn-3', borderClass: 'border-red-400',   goalText: '冲向最右侧', start: { r: 4, c: 0 }, goalCheck: (p) => p.c === 8 },
+            4: { name: '蓝方', colorClass: 'pawn-4', borderClass: 'border-blue-400',  goalText: '冲向最左侧', start: { r: 4, c: 8 }, goalCheck: (p) => p.c === 0 }
         };
 
-        // DOM 元素引用
+        // 本地配置暂存
+        let localConfig = {
+            playerCount: 2,
+            types: { 1: 'human', 2: 'ai', 3: 'ai', 4: 'ai' } // 'human' | 'ai'
+        };
+
+        // 联机房间状态
+        let onlineState = {
+            active: false,
+            roomCode: null,
+            unsubscribe: null,
+            roomData: null
+        };
+
+        // 核心对局状态
+        let gameState = {
+            playerCount: 2, // 2 或 4
+            turn: 1,        // 1..playerCount
+            actionMode: 'move', // 'move' | 'wallH' | 'wallV'
+            // seats: { 1: { type: 'human'|'ai'|'empty', uid: string|null, label: string } }
+            seats: {
+                1: { type: 'human', uid: 'local', label: '白方玩家' },
+                2: { type: 'ai', uid: 'ai', label: '电脑 AI' }
+            },
+            pawns: { 1: { r: 8, c: 4 }, 2: { r: 0, c: 4 } },
+            wallsLeft: { 1: 10, 2: 10 },
+            walls: [],
+            gameOver: false,
+            winner: null,
+            aiTimer: null,
+            hoverWall: null
+        };
+
         const boardGrid = document.getElementById('boardGrid');
         const wallLayer = document.getElementById('wallLayer');
         const statusBanner = document.getElementById('statusBanner');
-        const actionMoveBtn = document.getElementById('actionMoveBtn');
-        const actionWallHBtn = document.getElementById('actionWallHBtn');
-        const actionWallVBtn = document.getElementById('actionWallVBtn');
 
         // ==========================================
-        // 3. 棋盘网格构建（17 x 17 交错轨道）
+        // 4. 棋盘网格构建（17 x 17 静态网格）
         // ==========================================
-        // 偶数行/列 (0,2,4...16) 为 9x9 棋格，奇数行/列 (1,3,5...15) 为围墙槽位
         function initBoardDOM() {
             boardGrid.innerHTML = '';
-            // 使用 CSS Grid 比例：棋格占 1fr，围墙槽占 0.24fr
             const tracks = Array.from({ length: 17 }, (_, i) => i % 2 === 0 ? '1fr' : '0.24fr').join(' ');
             boardGrid.style.gridTemplateColumns = tracks;
             boardGrid.style.gridTemplateRows = tracks;
@@ -334,36 +460,22 @@
             for (let gr = 0; gr < 17; gr++) {
                 for (let gc = 0; gc < 17; gc++) {
                     const div = document.createElement('div');
-                    div.dataset.gr = gr;
-                    div.dataset.gc = gc;
-
                     const isCellR = gr % 2 === 0;
                     const isCellC = gc % 2 === 0;
 
                     if (isCellR && isCellC) {
-                        // 棋盘格子 (r = gr/2, c = gc/2)
                         const r = gr / 2;
                         const c = gc / 2;
                         div.className = 'board-cell rounded-md sm:rounded-lg relative flex items-center justify-center';
                         div.id = `cell-${r}-${c}`;
                         div.addEventListener('click', () => handleCellClick(r, c));
-                    } else if (!isCellR && !isCellC) {
-                        // 围墙交叉点 (wr = (gr-1)/2, wc = (gc-1)/2)，范围 0..7
-                        const wr = (gr - 1) / 2;
-                        const wc = (gc - 1) / 2;
-                        div.className = 'relative cursor-pointer';
-                        div.id = `pillar-${wr}-${wc}`;
-                        div.addEventListener('mouseenter', () => handleWallHover(wr, wc));
-                        div.addEventListener('click', () => handleWallClick(wr, wc));
                     } else {
-                        // 水平或垂直槽位，也允许触发相邻交点的围墙预览，提升移动端点击体验
-                        div.className = 'relative cursor-pointer';
                         const wr = Math.min(7, Math.floor(gr / 2));
                         const wc = Math.min(7, Math.floor(gc / 2));
+                        div.className = 'relative cursor-pointer';
                         div.addEventListener('mouseenter', () => handleWallHover(wr, wc));
                         div.addEventListener('click', () => handleWallClick(wr, wc));
                     }
-
                     boardGrid.appendChild(div);
                 }
             }
@@ -375,72 +487,68 @@
         }
 
         // ==========================================
-        // 4. 围墙阻挡与寻路校验核心算法
+        // 5. 多人寻路、跳棋与禁封校验核心算法
         // ==========================================
-
-        /**
-         * 判断相邻两格 (r1, c1) 与 (r2, c2) 之间是否有围墙阻隔
-         */
         function isBlockedBetween(r1, c1, r2, c2, wallsList = gameState.walls) {
             if (r2 < 0 || r2 >= BOARD_SIZE || c2 < 0 || c2 >= BOARD_SIZE) return true;
 
-            // 垂直移动（上下）
             if (c1 === c2 && Math.abs(r1 - r2) === 1) {
-                const wallRow = Math.min(r1, r2); // 0..7
-                // 横向墙 'H' 位于 wallRow，覆盖列 c1-1 或 c1 会阻挡 c1 列
+                const wallRow = Math.min(r1, r2);
                 return wallsList.some(w => w.dir === 'H' && w.r === wallRow && (w.c === c1 || w.c === c1 - 1));
             }
-
-            // 水平移动（左右）
             if (r1 === r2 && Math.abs(c1 - c2) === 1) {
-                const wallCol = Math.min(c1, c2); // 0..7
-                // 纵向墙 'V' 位于 wallCol，覆盖行 r1-1 或 r1 会阻挡 r1 行
+                const wallCol = Math.min(c1, c2);
                 return wallsList.some(w => w.dir === 'V' && w.c === wallCol && (w.r === r1 || w.r === r1 - 1));
             }
-
             return true;
         }
 
+        function isCellOccupied(r, c, pawnsState, excludePlayer = null) {
+            for (let p = 1; p <= gameState.playerCount; p++) {
+                if (p === excludePlayer) continue;
+                const pos = pawnsState[p];
+                if (pos && pos.r === r && pos.c === c) return true;
+            }
+            return false;
+        }
+
         /**
-         * 计算指定玩家当前所有合法的移动目标格（包含正面跳棋与斜向跳棋）
+         * 支持 2 人及 4 人的合法移动与跳棋判定
          */
         function getValidMoves(player, pawnsState = gameState.pawns, wallsList = gameState.walls) {
             const me = pawnsState[player];
-            const opp = pawnsState[player === 1 ? 2 : 1];
+            if (!me) return [];
             const validMoves = [];
             const dirs = [
-                { dr: -1, dc: 0 }, // 上
-                { dr: 1, dc: 0 },  // 下
-                { dr: 0, dc: -1 }, // 左
-                { dr: 0, dc: 1 }   // 右
+                { dr: -1, dc: 0 },
+                { dr: 1, dc: 0 },
+                { dr: 0, dc: -1 },
+                { dr: 0, dc: 1 }
             ];
 
             for (const { dr, dc } of dirs) {
                 const nr = me.r + dr;
                 const nc = me.c + dc;
-
-                // 越界或被墙挡住
                 if (isBlockedBetween(me.r, me.c, nr, nc, wallsList)) continue;
 
-                // 如果目标格没有对手棋子，直接合法
-                if (nr !== opp.r || nc !== opp.c) {
+                if (!isCellOccupied(nr, nc, pawnsState, player)) {
                     validMoves.push({ r: nr, c: nc });
                 } else {
-                    // 目标格紧邻对手：尝试直线跳过对手
-                    const jumpR = opp.r + dr;
-                    const jumpC = opp.c + dc;
-                    if (!isBlockedBetween(opp.r, opp.c, jumpR, jumpC, wallsList)) {
+                    // 紧邻其他棋子，尝试直线跳越
+                    const jumpR = nr + dr;
+                    const jumpC = nc + dc;
+                    if (!isBlockedBetween(nr, nc, jumpR, jumpC, wallsList) && !isCellOccupied(jumpR, jumpC, pawnsState, player)) {
                         validMoves.push({ r: jumpR, c: jumpC });
                     } else {
-                        // 对手身后有墙或棋盘边缘，允许向对手两侧斜跳
+                        // 后方有墙、棋盘边缘或第3枚棋子，允许向两侧斜跳（且目标格无人）
                         const sideDirs = dr !== 0
                             ? [{ dr: 0, dc: -1 }, { dr: 0, dc: 1 }]
                             : [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }];
 
                         for (const s of sideDirs) {
-                            const diagR = opp.r + s.dr;
-                            const diagC = opp.c + s.dc;
-                            if (!isBlockedBetween(opp.r, opp.c, diagR, diagC, wallsList)) {
+                            const diagR = nr + s.dr;
+                            const diagC = nc + s.dc;
+                            if (!isBlockedBetween(nr, nc, diagR, diagC, wallsList) && !isCellOccupied(diagR, diagC, pawnsState, player)) {
                                 validMoves.push({ r: diagR, c: diagC });
                             }
                         }
@@ -451,20 +559,20 @@
         }
 
         /**
-         * 使用 BFS 计算某位玩家到达目标底线的最短步数（若被完全围死则返回 Infinity）
+         * BFS 计算指定玩家到达其目标底线的最短距离
          */
         function getShortestPathLength(player, pawnsState = gameState.pawns, wallsList = gameState.walls) {
             const start = pawnsState[player];
-            const targetRow = player === 1 ? 0 : 8;
+            if (!start) return 0;
+            const meta = PLAYER_META[player];
             const visited = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
             const queue = [{ r: start.r, c: start.c, dist: 0 }];
             visited[start.r][start.c] = true;
-
             const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
             while (queue.length > 0) {
                 const curr = queue.shift();
-                if (curr.r === targetRow) return curr.dist;
+                if (meta.goalCheck(curr)) return curr.dist;
 
                 for (const [dr, dc] of dirs) {
                     const nr = curr.r + dr;
@@ -477,46 +585,48 @@
                     }
                 }
             }
-            return Infinity; // 无路可走（违背禁封规则）
+            return Infinity;
         }
 
         /**
-         * 检查在 (r, c) 放置方向为 dir ('H' | 'V') 的围墙是否合法
+         * 检查围墙合法性：不重叠、不交叉，且保证所有 2/4 名玩家均有路可走
          */
         function canPlaceWall(r, c, dir, player = gameState.turn) {
-            if (gameState.wallsLeft[player] <= 0) return false;
+            if ((gameState.wallsLeft[player] || 0) <= 0) return false;
             if (r < 0 || r > 7 || c < 0 || c > 7) return false;
 
-            // 1. 检查是否与现有围墙重叠或十字交叉
             for (const w of gameState.walls) {
-                // 中心交点完全重合（无论是同向还是十字交叉均非法）
                 if (w.r === r && w.c === c) return false;
-                // 同方向局部重叠（横跨两格）
                 if (w.dir === dir) {
                     if (dir === 'H' && w.r === r && Math.abs(w.c - c) === 1) return false;
                     if (dir === 'V' && w.c === c && Math.abs(w.r - r) === 1) return false;
                 }
             }
 
-            // 2. 模拟放置后，检查双方是否都至少保留一条通往终点的路径
             const testWalls = [...gameState.walls, { r, c, dir }];
-            const p1Path = getShortestPathLength(1, gameState.pawns, testWalls);
-            if (p1Path === Infinity) return false;
-
-            const p2Path = getShortestPathLength(2, gameState.pawns, testWalls);
-            if (p2Path === Infinity) return false;
-
+            for (let p = 1; p <= gameState.playerCount; p++) {
+                if (getShortestPathLength(p, gameState.pawns, testWalls) === Infinity) {
+                    return false;
+                }
+            }
             return true;
         }
 
         // ==========================================
-        // 5. 交互事件处理
+        // 6. 权限判断与交互事件
         // ==========================================
+        function canLocalControlCurrentTurn() {
+            if (gameState.gameOver) return false;
+            const seat = gameState.seats[gameState.turn];
+            if (!seat || seat.type !== 'human') return false;
+            if (!onlineState.active) return true;
+            return currentUser && seat.uid === currentUser.uid;
+        }
 
         function setActionMode(mode) {
-            if (gameState.gameOver || gameState.aiThinking) return;
+            if (!canLocalControlCurrentTurn()) return;
             if ((mode === 'wallH' || mode === 'wallV') && gameState.wallsLeft[gameState.turn] <= 0) {
-                showBanner('当前玩家围墙已用完，只能移动棋子！', true);
+                showBanner('你的围墙已全部用完，只能移动棋子！', true);
                 SoundFX.invalid();
                 return;
             }
@@ -525,25 +635,19 @@
             updateUI();
         }
 
-        actionMoveBtn.addEventListener('click', () => setActionMode('move'));
-        actionWallHBtn.addEventListener('click', () => setActionMode('wallH'));
-        actionWallVBtn.addEventListener('click', () => setActionMode('wallV'));
+        document.getElementById('actionMoveBtn').addEventListener('click', () => setActionMode('move'));
+        document.getElementById('actionWallHBtn').addEventListener('click', () => setActionMode('wallH'));
+        document.getElementById('actionWallVBtn').addEventListener('click', () => setActionMode('wallV'));
 
         function handleCellClick(r, c) {
-            if (gameState.gameOver || gameState.aiThinking) return;
-            if (gameState.mode === 'ai' && gameState.turn === 2) return;
-
-            // 如果当前在放置围墙模式，点击棋格自动切换回移动模式方便操作
+            if (!canLocalControlCurrentTurn()) return;
             if (gameState.actionMode !== 'move') {
                 setActionMode('move');
                 return;
             }
-
             const validMoves = getValidMoves(gameState.turn);
-            const isTargetValid = validMoves.some(m => m.r === r && m.c === c);
-
-            if (isTargetValid) {
-                executeMove(gameState.turn, r, c);
+            if (validMoves.some(m => m.r === r && m.c === c)) {
+                submitMove(gameState.turn, r, c);
             } else {
                 SoundFX.invalid();
                 showBanner('请点击黄色高亮的合法移动格！', true);
@@ -551,10 +655,7 @@
         }
 
         function handleWallHover(r, c) {
-            if (gameState.gameOver || gameState.aiThinking) return;
-            if (gameState.mode === 'ai' && gameState.turn === 2) return;
-            if (gameState.actionMode === 'move') return;
-
+            if (!canLocalControlCurrentTurn() || gameState.actionMode === 'move') return;
             const dir = gameState.actionMode === 'wallH' ? 'H' : 'V';
             const valid = canPlaceWall(r, c, dir, gameState.turn);
             gameState.hoverWall = { r, c, dir, valid };
@@ -562,110 +663,153 @@
         }
 
         function handleWallClick(r, c) {
-            if (gameState.gameOver || gameState.aiThinking) return;
-            if (gameState.mode === 'ai' && gameState.turn === 2) return;
-            if (gameState.actionMode === 'move') return;
-
+            if (!canLocalControlCurrentTurn() || gameState.actionMode === 'move') return;
             const dir = gameState.actionMode === 'wallH' ? 'H' : 'V';
             if (canPlaceWall(r, c, dir, gameState.turn)) {
-                executePlaceWall(gameState.turn, r, c, dir);
+                submitPlaceWall(gameState.turn, r, c, dir);
             } else {
                 SoundFX.invalid();
-                showBanner('此处无法放置围墙（重叠或会彻底封死路线）！', true);
+                showBanner('此处无法放置围墙（重叠或会彻底封死某位玩家）！', true);
             }
         }
 
-        function executeMove(player, r, c) {
-            gameState.pawns[player] = { r, c };
-            SoundFX.move();
+        // ==========================================
+        // 7. 状态提交与云端同步引擎
+        // ==========================================
+        async function submitMove(player, r, c) {
+            const newPawns = JSON.parse(JSON.stringify(gameState.pawns));
+            newPawns[player] = { r, c };
+            const isWin = PLAYER_META[player].goalCheck({ r, c });
+            const nextTurn = (player % gameState.playerCount) + 1;
 
-            // 检查是否抵达终点线
-            const targetRow = player === 1 ? 0 : 8;
-            if (r === targetRow) {
-                endGame(player);
-                return;
+            if (onlineState.active) {
+                await pushOnlineUpdate({
+                    pawns: newPawns,
+                    turn: isWin ? player : nextTurn,
+                    gameOver: isWin,
+                    winner: isWin ? player : null
+                });
+            } else {
+                gameState.pawns = newPawns;
+                SoundFX.move();
+                if (isWin) {
+                    finishGameLocal(player);
+                } else {
+                    gameState.turn = nextTurn;
+                    onTurnChanged();
+                }
             }
-
-            nextTurn();
         }
 
-        function executePlaceWall(player, r, c, dir) {
-            gameState.walls.push({ r, c, dir });
-            gameState.wallsLeft[player]--;
+        async function submitPlaceWall(player, r, c, dir) {
+            const newWalls = [...gameState.walls, { r, c, dir }];
+            const newWallsLeft = { ...gameState.wallsLeft, [player]: gameState.wallsLeft[player] - 1 };
+            const nextTurn = (player % gameState.playerCount) + 1;
+
             gameState.hoverWall = null;
-            gameState.actionMode = 'move'; // 放完墙后默认切回移动模式
-            SoundFX.wall();
-            nextTurn();
-        }
+            gameState.actionMode = 'move';
 
-        function nextTurn() {
-            gameState.turn = gameState.turn === 1 ? 2 : 1;
-            updateUI();
-
-            // 若开启单人模式且轮到 AI
-            if (!gameState.gameOver && gameState.mode === 'ai' && gameState.turn === 2) {
-                gameState.aiThinking = true;
-                updateUI();
-                setTimeout(runAITurn, 480);
+            if (onlineState.active) {
+                await pushOnlineUpdate({
+                    walls: newWalls,
+                    wallsLeft: newWallsLeft,
+                    turn: nextTurn
+                });
+            } else {
+                gameState.walls = newWalls;
+                gameState.wallsLeft = newWallsLeft;
+                SoundFX.wall();
+                gameState.turn = nextTurn;
+                onTurnChanged();
             }
         }
 
+        function onTurnChanged() {
+            updateUI();
+            scheduleAIIfNeeded();
+        }
+
+        function finishGameLocal(winner) {
+            gameState.gameOver = true;
+            gameState.winner = winner;
+            updateUI();
+            showWinModal(winner);
+        }
+
         // ==========================================
-        // 6. 智能 AI 决策引擎（最短路径差启发式评估）
+        // 8. 多人适用智能 AI 引擎（支持 2人 与 4人 局）
         // ==========================================
-        function runAITurn() {
+        function scheduleAIIfNeeded() {
+            if (gameState.aiTimer) clearTimeout(gameState.aiTimer);
             if (gameState.gameOver) return;
 
-            const aiPlayer = 2;
-            const humanPlayer = 1;
+            const currentSeat = gameState.seats[gameState.turn];
+            if (!currentSeat || currentSeat.type !== 'ai') return;
+
+            // 在线模式下，仅由房主客户端负责代算 AI 落子并同步到云端，避免多人重复写入
+            if (onlineState.active) {
+                if (!onlineState.roomData || onlineState.roomData.hostUid !== currentUser?.uid) return;
+            }
+
+            gameState.aiTimer = setTimeout(() => runAITurn(gameState.turn), 520);
+        }
+
+        function runAITurn(aiPlayer) {
+            if (gameState.gameOver || gameState.turn !== aiPlayer) return;
 
             const myDist = getShortestPathLength(aiPlayer);
-            const oppDist = getShortestPathLength(humanPlayer);
+            // 找出当前威胁最大的对手（距离终点最近的其他玩家）
+            let closestOpp = null;
+            let minOppDist = Infinity;
+            for (let p = 1; p <= gameState.playerCount; p++) {
+                if (p === aiPlayer) continue;
+                const d = getShortestPathLength(p);
+                if (d < minOppDist) {
+                    minOppDist = d;
+                    closestOpp = p;
+                }
+            }
 
-            // 1. 寻找 AI 自己的最优移动（使自己最短路径最小，若相同则选更靠近中心或能跳跃的格）
+            // 1. 评估最佳移动步
             const validMoves = getValidMoves(aiPlayer);
             let bestMove = validMoves[0];
             let bestMoveScore = Infinity;
 
             for (const m of validMoves) {
-                const simPawns = { 1: gameState.pawns[1], 2: m };
+                const simPawns = { ...gameState.pawns, [aiPlayer]: m };
                 const d = getShortestPathLength(aiPlayer, simPawns, gameState.walls);
-                // 略微偏好中间列 (c=4) 以保持灵活性
-                const centerBias = Math.abs(m.c - 4) * 0.05;
-                if (d + centerBias < bestMoveScore) {
-                    bestMoveScore = d + centerBias;
+                // 中心偏好微调
+                const centerDist = (Math.abs(m.r - 4) + Math.abs(m.c - 4)) * 0.03;
+                if (d + centerDist < bestMoveScore) {
+                    bestMoveScore = d + centerDist;
                     bestMove = m;
                 }
             }
 
-            // 如果 AI 一步就能赢，直接走棋获胜
-            if (bestMove && bestMove.r === 8) {
-                gameState.aiThinking = false;
-                executeMove(aiPlayer, bestMove.r, bestMove.c);
+            // 若 AI 一步即可获胜，直接冲线
+            if (bestMove && PLAYER_META[aiPlayer].goalCheck(bestMove)) {
+                submitMove(aiPlayer, bestMove.r, bestMove.c);
                 return;
             }
 
-            // 2. 评估放置围墙的收益（当 AI 还有围墙，且对手距离更近或距离相近时考虑挡路）
+            // 2. 评估放墙阻击领跑对手
             let bestWall = null;
             let bestWallGain = 0;
 
-            if (gameState.wallsLeft[aiPlayer] > 0 && (oppDist <= myDist || oppDist <= 4)) {
-                // 遍历所有候选围墙位置
+            if ((gameState.wallsLeft[aiPlayer] || 0) > 0 && closestOpp && (minOppDist <= myDist || minOppDist <= 4)) {
                 for (let r = 0; r <= 7; r++) {
                     for (let c = 0; c <= 7; c++) {
                         for (const dir of ['H', 'V']) {
                             if (!canPlaceWall(r, c, dir, aiPlayer)) continue;
 
                             const simWalls = [...gameState.walls, { r, c, dir }];
-                            const newOppDist = getShortestPathLength(humanPlayer, gameState.pawns, simWalls);
+                            const newOppDist = getShortestPathLength(closestOpp, gameState.pawns, simWalls);
                             const newMyDist = getShortestPathLength(aiPlayer, gameState.pawns, simWalls);
 
-                            // 净收益 = 对手增加的步数 - 自己增加的步数
-                            const oppIncrease = newOppDist - oppDist;
+                            const oppIncrease = newOppDist - minOppDist;
                             const myIncrease = newMyDist - myDist;
-                            const netGain = oppIncrease - myIncrease * 1.2;
+                            const netGain = oppIncrease - myIncrease * 1.25;
 
-                            // 仅当围墙真正能拖延对手至少 2 步且不严重拖累自己时才考虑
                             if (oppIncrease >= 2 && netGain > bestWallGain) {
                                 bestWallGain = netGain;
                                 bestWall = { r, c, dir };
@@ -675,18 +819,169 @@
                 }
             }
 
-            gameState.aiThinking = false;
-
-            // 决策：若找到高收益阻挡围墙则放墙，否则推进棋子
             if (bestWall && bestWallGain >= 1.5) {
-                executePlaceWall(aiPlayer, bestWall.r, bestWall.c, bestWall.dir);
+                submitPlaceWall(aiPlayer, bestWall.r, bestWall.c, bestWall.dir);
             } else if (bestMove) {
-                executeMove(aiPlayer, bestMove.r, bestMove.c);
+                submitMove(aiPlayer, bestMove.r, bestMove.c);
             }
         }
 
         // ==========================================
-        // 7. 视图渲染与 UI 更新
+        // 9. Firebase 房间创建、加入与实时同步
+        // ==========================================
+        function getRoomRef(code) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'quoridor_rooms', code);
+        }
+
+        async function createOnlineRoom(playerCount) {
+            if (!db || !currentUser) {
+                showBanner('云端联机服务暂不可用，请使用本地模式', true);
+                return;
+            }
+            const code = Math.floor(1000 + Math.random() * 9000).toString();
+            const wallsPerPlayer = playerCount === 4 ? 5 : 10;
+            const seats = {};
+            const pawns = {};
+            const wallsLeft = {};
+
+            for (let i = 1; i <= playerCount; i++) {
+                if (i === 1) {
+                    seats[i] = { type: 'human', uid: currentUser.uid, label: `${PLAYER_META[i].name}(房主)` };
+                } else {
+                    seats[i] = { type: 'empty', uid: null, label: '等待加入...' };
+                }
+                pawns[i] = { ...PLAYER_META[i].start };
+                wallsLeft[i] = wallsPerPlayer;
+            }
+
+            const initialRoom = {
+                roomCode: code,
+                hostUid: currentUser.uid,
+                status: 'waiting', // 'waiting' | 'playing'
+                playerCount,
+                turn: 1,
+                seats,
+                pawns,
+                wallsLeft,
+                walls: [],
+                gameOver: false,
+                winner: null,
+                updatedAt: Date.now()
+            };
+
+            await setDoc(getRoomRef(code), initialRoom);
+            subscribeToRoom(code);
+        }
+
+        async function joinOnlineRoom(rawCode) {
+            const code = rawCode.trim();
+            if (code.length !== 4) {
+                showBanner('请输入正确的 4 位数字房间号！', true);
+                return;
+            }
+            if (!db || !currentUser) return;
+
+            const ref = getRoomRef(code);
+            const snap = await getDoc(ref);
+            if (!snap.exists()) {
+                showBanner(`未找到房间 ${code}，请核对房号！`, true);
+                return;
+            }
+
+            const data = snap.data();
+            // 检查自己是否已在座位中，若不在则自动占领第一个 empty 座位
+            let alreadySeated = false;
+            for (let i = 1; i <= data.playerCount; i++) {
+                if (data.seats[i]?.uid === currentUser.uid) alreadySeated = true;
+            }
+
+            if (!alreadySeated) {
+                let assignedSeat = null;
+                for (let i = 1; i <= data.playerCount; i++) {
+                    if (data.seats[i]?.type === 'empty') {
+                        assignedSeat = i;
+                        break;
+                    }
+                }
+                if (assignedSeat) {
+                    const updatedSeats = { ...data.seats };
+                    updatedSeats[assignedSeat] = {
+                        type: 'human',
+                        uid: currentUser.uid,
+                        label: `${PLAYER_META[assignedSeat].name}(玩家)`
+                    };
+                    await updateDoc(ref, { seats: updatedSeats, updatedAt: Date.now() });
+                }
+            }
+
+            subscribeToRoom(code);
+        }
+
+        function subscribeToRoom(code) {
+            if (onlineState.unsubscribe) onlineState.unsubscribe();
+            onlineState.active = true;
+            onlineState.roomCode = code;
+
+            onlineState.unsubscribe = onSnapshot(getRoomRef(code), (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                const prevWallsLen = gameState.walls.length;
+                const prevTurn = gameState.turn;
+
+                onlineState.roomData = data;
+                gameState.playerCount = data.playerCount;
+                gameState.turn = data.turn;
+                gameState.seats = data.seats;
+                gameState.pawns = data.pawns;
+                gameState.wallsLeft = data.wallsLeft;
+                gameState.walls = data.walls || [];
+                gameState.gameOver = data.gameOver;
+                gameState.winner = data.winner;
+
+                // 播放远程音效反馈
+                if (data.status === 'playing') {
+                    if (gameState.walls.length > prevWallsLen) SoundFX.wall();
+                    else if (gameState.turn !== prevTurn) SoundFX.move();
+                }
+
+                renderOnlineRoomLobby();
+                updateUI();
+
+                if (data.status === 'playing') {
+                    // 若刚开局自动关闭大厅弹窗
+                    if (!document.getElementById('lobbyModal').classList.contains('hidden') && data.walls.length === 0 && data.turn === 1) {
+                        closeLobbyModal();
+                    }
+                    if (data.gameOver && data.winner) {
+                        showWinModal(data.winner);
+                    } else {
+                        scheduleAIIfNeeded();
+                    }
+                }
+            }, (err) => {
+                console.error("房间同步异常:", err);
+            });
+        }
+
+        async function pushOnlineUpdate(patch) {
+            if (!onlineState.active || !onlineState.roomCode) return;
+            await updateDoc(getRoomRef(onlineState.roomCode), {
+                ...patch,
+                updatedAt: Date.now()
+            });
+        }
+
+        function leaveOnlineRoom() {
+            if (onlineState.unsubscribe) onlineState.unsubscribe();
+            onlineState.active = false;
+            onlineState.roomCode = null;
+            onlineState.roomData = null;
+            startLocalGame();
+            renderOnlineRoomLobby();
+        }
+
+        // ==========================================
+        // 10. UI 渲染与视图同步
         // ==========================================
         function showBanner(text, isWarning = false) {
             statusBanner.textContent = text;
@@ -700,36 +995,66 @@
         }
 
         function updateUI() {
-            // 1. 清除所有棋盘上的棋子和高亮（不破坏 17x17 Grid 结构）
+            // 1. 4人模式边缘终点线提示
+            const leftEdge = document.getElementById('edgeGoalLeft');
+            const rightEdge = document.getElementById('edgeGoalRight');
+            if (gameState.playerCount === 4) {
+                leftEdge.classList.remove('hidden');
+                rightEdge.classList.remove('hidden');
+            } else {
+                leftEdge.classList.add('hidden');
+                rightEdge.classList.add('hidden');
+            }
+
+            // 2. 顶部联机状态栏
+            const roomStatusBar = document.getElementById('roomStatusBar');
+            const modeSubtitle = document.getElementById('modeSubtitle');
+            if (onlineState.active && onlineState.roomCode) {
+                roomStatusBar.classList.remove('hidden');
+                document.getElementById('displayRoomCode').textContent = onlineState.roomCode;
+                let mySeatText = '观战中';
+                for (let p = 1; p <= gameState.playerCount; p++) {
+                    if (gameState.seats[p]?.uid === currentUser?.uid) {
+                        mySeatText = `你是 ${PLAYER_META[p].name}`;
+                        break;
+                    }
+                }
+                document.getElementById('mySeatBadge').textContent = mySeatText;
+                modeSubtitle.textContent = `在线联机 · ${gameState.playerCount}人局`;
+            } else {
+                roomStatusBar.classList.add('hidden');
+                modeSubtitle.textContent = `本地对局 · ${gameState.playerCount}人混战`;
+            }
+
+            // 3. 渲染玩家信息卡
+            renderPlayerCards();
+
+            // 4. 清理格子高亮与棋子
             document.querySelectorAll('.board-cell').forEach(cell => {
                 cell.innerHTML = '';
                 cell.classList.remove('valid-move-cell');
             });
             wallLayer.innerHTML = '';
 
-            // 2. 渲染已放置的围墙（在独立的绝对定位覆盖层上渲染）
-            gameState.walls.forEach(w => {
-                renderWallElement(w.r, w.c, w.dir, 'wall-placed');
-            });
-
-            // 3. 渲染围墙预览
+            // 5. 渲染围墙与预览
+            gameState.walls.forEach(w => renderWallElement(w.r, w.c, w.dir, 'wall-placed'));
             renderWallPreviews();
 
-            // 4. 渲染两枚棋子
-            [1, 2].forEach(p => {
+            // 6. 渲染棋子
+            for (let p = 1; p <= gameState.playerCount; p++) {
                 const pos = gameState.pawns[p];
+                if (!pos) continue;
                 const cell = document.getElementById(`cell-${pos.r}-${pos.c}`);
                 if (cell) {
                     const pawn = document.createElement('div');
                     const isTurn = !gameState.gameOver && gameState.turn === p;
-                    pawn.className = `w-[72%] h-[72%] rounded-full transition-transform ${p === 1 ? 'pawn-p1' : 'pawn-p2'} ${isTurn ? 'active-pawn' : ''}`;
+                    pawn.className = `w-[72%] h-[72%] rounded-full transition-transform ${PLAYER_META[p].colorClass} ${isTurn ? 'active-pawn' : ''}`;
                     cell.appendChild(pawn);
                 }
-            });
+            }
 
-            // 5. 高亮当前玩家的可移动格子
-            const isHumanTurn = !(gameState.mode === 'ai' && gameState.turn === 2);
-            if (!gameState.gameOver && isHumanTurn && gameState.actionMode === 'move') {
+            // 7. 高亮可移动格
+            if (canLocalControlCurrentTurn() && gameState.actionMode === 'move') {
                 const moves = getValidMoves(gameState.turn);
                 moves.forEach(m => {
                     const cell = document.getElementById(`cell-${m.r}-${m.c}`);
@@ -737,23 +1062,64 @@
                 });
             }
 
-            // 6. 更新双方状态卡片与剩余围墙指示条
-            updatePlayerCards();
-
-            // 7. 更新底部动作按钮样式
+            // 8. 更新底部操作按钮
             updateActionButtons();
 
-            // 8. 更新顶部提示文案
+            // 9. 更新提示条
             if (!gameState.gameOver) {
-                if (gameState.aiThinking) {
-                    showBanner('电脑 AI 正在推演最优路径...');
+                const currMeta = PLAYER_META[gameState.turn];
+                const currSeat = gameState.seats[gameState.turn];
+                if (currSeat?.type === 'ai') {
+                    showBanner(`${currMeta.name} (电脑 AI) 正在思考策略...`);
+                } else if (canLocalControlCurrentTurn()) {
+                    const tip = gameState.actionMode === 'move' ? '点击高亮格移动，或切换放置围墙' : '在棋盘缝隙点击放置围墙';
+                    showBanner(`轮到你了 (${currMeta.name})：${tip}`);
                 } else {
-                    const pName = gameState.turn === 1 ? '白方' : (gameState.mode === 'ai' ? '电脑 AI' : '黑方');
-                    const tip = gameState.actionMode === 'move'
-                        ? '点击黄色高亮格移动棋子，或切换放置围墙'
-                        : '在棋盘缝隙处点击放置围墙（不可完全封死）';
-                    showBanner(`${pName}回合：${tip}`);
+                    showBanner(`等待 ${currMeta.name} (${currSeat?.label || '玩家'}) 行动...`);
                 }
+            }
+        }
+
+        function renderPlayerCards() {
+            const container = document.getElementById('playersStatusGrid');
+            container.innerHTML = '';
+            const maxWalls = gameState.playerCount === 4 ? 5 : 10;
+
+            for (let p = 1; p <= gameState.playerCount; p++) {
+                const meta = PLAYER_META[p];
+                const seat = gameState.seats[p] || { type: 'human', label: meta.name };
+                const isTurn = !gameState.gameOver && gameState.turn === p;
+                const wallsLeft = gameState.wallsLeft[p] ?? maxWalls;
+
+                const card = document.createElement('div');
+                card.className = `rounded-xl p-2 flex items-center justify-between transition-all ${
+                    isTurn
+                        ? 'bg-stone-900 border-2 border-amber-500 shadow-md shadow-amber-950/30'
+                        : 'bg-stone-900/70 border border-stone-800 opacity-75'
+                }`;
+
+                let wallBarsHtml = '';
+                for (let i = 0; i < maxWalls; i++) {
+                    wallBarsHtml += `<span class="w-1 h-2.5 rounded-sm ${i < wallsLeft ? 'bg-amber-500' : 'bg-stone-800'}"></span>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-6 h-6 rounded-full ${meta.colorClass} flex-shrink-0"></div>
+                        <div class="truncate">
+                            <div class="flex items-center gap-1">
+                                <span class="font-bold text-xs text-stone-100 truncate">${meta.name}</span>
+                                <span class="text-[10px] px-1.5 py-0.2 rounded bg-stone-800 text-stone-400">${seat.type === 'ai' ? 'AI' : '玩家'}</span>
+                            </div>
+                            <p class="text-[10px] text-stone-400 truncate">${meta.goalText}</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end flex-shrink-0 ml-1">
+                        <span class="text-[10px] text-stone-400 mb-0.5">墙:<strong class="text-amber-400 ml-0.5">${wallsLeft}</strong></span>
+                        <div class="flex gap-0.5">${wallBarsHtml}</div>
+                    </div>
+                `;
+                container.appendChild(card);
             }
         }
 
@@ -764,79 +1130,41 @@
             renderWallElement(r, c, dir, valid ? 'wall-preview-valid preview-wall' : 'wall-preview-invalid preview-wall');
         }
 
-        /**
-         * 基于 17x17 轨道比例 (9个 1fr + 8个 0.24fr = 10.92fr) 精准计算百分比位置
-         * 在独立的 wallLayer 中渲染围墙，彻底避免挤压 CSS Grid 单元格
-         */
         function renderWallElement(r, c, dir, extraClass) {
             const wallDiv = document.createElement('div');
             wallDiv.className = `absolute rounded-full rendered-wall ${extraClass}`;
 
-            const totalUnits = 9 * 1 + 8 * 0.24; // 10.92
-            const cellUnit = 1 / totalUnits * 100;
-            const gapUnit = 0.24 / totalUnits * 100;
-            const stepUnit = cellUnit + gapUnit; // 1.24 / 10.92 * 100
+            const totalUnits = 9 * 1 + 8 * 0.24;
+            const cellUnit = (1 / totalUnits) * 100;
+            const gapUnit = (0.24 / totalUnits) * 100;
+            const stepUnit = cellUnit + gapUnit;
 
             if (dir === 'H') {
-                // 横向墙：位于第 r 条横向缝隙，横跨 c 和 c+1 两格及中间缝隙
                 wallDiv.style.top = `${r * stepUnit + cellUnit}%`;
                 wallDiv.style.height = `${gapUnit}%`;
                 wallDiv.style.left = `${c * stepUnit}%`;
                 wallDiv.style.width = `${cellUnit * 2 + gapUnit}%`;
             } else {
-                // 纵向墙：位于第 c 条纵向缝隙，纵跨 r 和 r+1 两格及中间缝隙
                 wallDiv.style.left = `${c * stepUnit + cellUnit}%`;
                 wallDiv.style.width = `${gapUnit}%`;
                 wallDiv.style.top = `${r * stepUnit}%`;
                 wallDiv.style.height = `${cellUnit * 2 + gapUnit}%`;
             }
-
             wallLayer.appendChild(wallDiv);
         }
 
-        function updatePlayerCards() {
-            const p1Card = document.getElementById('p1Card');
-            const p2Card = document.getElementById('p2Card');
-            const p1Badge = document.getElementById('p1TurnBadge');
-            const p2Badge = document.getElementById('p2TurnBadge');
-
-            document.getElementById('p1WallsCount').textContent = gameState.wallsLeft[1];
-            document.getElementById('p2WallsCount').textContent = gameState.wallsLeft[2];
-
-            // 渲染小围墙图标
-            [1, 2].forEach(p => {
-                const container = document.getElementById(`p${p}WallIcons`);
-                container.innerHTML = '';
-                for (let i = 0; i < INITIAL_WALLS; i++) {
-                    const bar = document.createElement('span');
-                    bar.className = `w-1.5 h-3 rounded-sm ${i < gameState.wallsLeft[p] ? 'bg-amber-500' : 'bg-stone-800'}`;
-                    container.appendChild(bar);
-                }
-            });
-
-            if (gameState.turn === 1) {
-                p1Card.className = 'rounded-2xl bg-stone-900/95 border-2 border-amber-500/80 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300 shadow-lg shadow-amber-950/30';
-                p2Card.className = 'rounded-2xl bg-stone-900/70 border border-stone-800 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300 opacity-80';
-                p1Badge.classList.remove('hidden');
-                p2Badge.classList.add('hidden');
-            } else {
-                p2Card.className = 'rounded-2xl bg-stone-900/95 border-2 border-amber-500/80 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300 shadow-lg shadow-amber-950/30';
-                p1Card.className = 'rounded-2xl bg-stone-900/70 border border-stone-800 p-2.5 sm:p-3 flex items-center justify-between transition-all duration-300 opacity-80';
-                p2Badge.classList.remove('hidden');
-                p2Badge.textContent = gameState.mode === 'ai' ? '思考中...' : '当前回合';
-                p1Badge.classList.add('hidden');
-            }
-        }
-
         function updateActionButtons() {
+            const canAct = canLocalControlCurrentTurn();
             const btns = [
-                { el: actionMoveBtn, mode: 'move' },
-                { el: actionWallHBtn, mode: 'wallH' },
-                { el: actionWallVBtn, mode: 'wallV' }
+                { el: document.getElementById('actionMoveBtn'), mode: 'move' },
+                { el: document.getElementById('actionWallHBtn'), mode: 'wallH' },
+                { el: document.getElementById('actionWallVBtn'), mode: 'wallV' }
             ];
 
             btns.forEach(({ el, mode }) => {
-                if (gameState.actionMode === mode) {
+                if (!canAct) {
+                    el.className = 'py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 text-stone-600 bg-stone-950/50 cursor-not-allowed';
+                } else if (gameState.actionMode === mode) {
                     el.className = 'py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 bg-amber-500 text-stone-950 shadow transition';
                 } else {
                     el.className = 'py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 text-stone-300 hover:bg-stone-800 transition';
@@ -844,57 +1172,290 @@
             });
         }
 
-        function endGame(winner) {
-            gameState.gameOver = true;
-            updateUI();
+        function showWinModal(winner) {
             SoundFX.win();
-
-            const winTitle = document.getElementById('winTitle');
-            const winDesc = document.getElementById('winDesc');
-
-            if (winner === 1) {
-                winTitle.textContent = '白方玩家获胜！';
-                winDesc.textContent = gameState.mode === 'ai' ? '恭喜你成功突破了 AI 的防线！' : '白方率先抵达对岸底线！';
-            } else {
-                winTitle.textContent = gameState.mode === 'ai' ? '电脑 AI 获胜！' : '黑方玩家获胜！';
-                winDesc.textContent = gameState.mode === 'ai' ? 'AI 找到了更短的突破路径，再试一局吧！' : '黑方率先抵达对岸底线！';
-            }
-
+            const meta = PLAYER_META[winner];
+            document.getElementById('winTitle').textContent = `${meta.name} 获胜！`;
+            document.getElementById('winDesc').textContent = `率先抵达对岸底线，赢得本局胜利！`;
             const winModal = document.getElementById('winModal');
             winModal.classList.remove('hidden');
             winModal.classList.add('flex');
         }
 
-        function resetGame() {
-            gameState.turn = 1;
-            gameState.actionMode = 'move';
-            gameState.pawns = { 1: { r: 8, c: 4 }, 2: { r: 0, c: 4 } };
-            gameState.wallsLeft = { 1: INITIAL_WALLS, 2: INITIAL_WALLS };
-            gameState.walls = [];
-            gameState.gameOver = false;
-            gameState.aiThinking = false;
-            gameState.hoverWall = null;
+        // ==========================================
+        // 11. 大厅配置渲染与按钮事件绑定
+        // ==========================================
+        function renderLocalSeatsSetup() {
+            const list = document.getElementById('localSeatsList');
+            list.innerHTML = '';
+            for (let p = 1; p <= localConfig.playerCount; p++) {
+                const meta = PLAYER_META[p];
+                const isAI = localConfig.types[p] === 'ai';
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-stone-950 px-3 py-2 rounded-xl border border-stone-800';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full ${meta.colorClass}"></span>
+                        <span class="text-xs font-bold text-stone-200">${meta.name} (${meta.goalText})</span>
+                    </div>
+                    <button data-seat="${p}" class="toggle-local-seat px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        isAI ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/50' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/50'
+                    }">
+                        ${isAI ? '🤖 电脑 AI' : '👤 人类玩家'}
+                    </button>
+                `;
+                list.appendChild(row);
+            }
 
-            const winModal = document.getElementById('winModal');
-            winModal.classList.add('hidden');
-            winModal.classList.remove('flex');
-
-            updateUI();
+            list.querySelectorAll('.toggle-local-seat').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const seat = Number(e.currentTarget.dataset.seat);
+                    localConfig.types[seat] = localConfig.types[seat] === 'ai' ? 'human' : 'ai';
+                    renderLocalSeatsSetup();
+                });
+            });
         }
 
-        // ==========================================
-        // 8. 顶部控制栏与弹窗绑定
-        // ==========================================
-        document.getElementById('toggleModeBtn').addEventListener('click', (e) => {
-            gameState.mode = gameState.mode === 'ai' ? 'pvp' : 'ai';
-            e.target.textContent = gameState.mode === 'ai' ? '双人对战' : '单人 AI';
-            document.getElementById('modeSubtitle').textContent = gameState.mode === 'ai' ? '单人模式 · 挑战智能 AI' : '双人模式 · 同屏面对面对弈';
-            document.getElementById('p2Name').textContent = gameState.mode === 'ai' ? '电脑 AI' : '黑方玩家';
-            resetGame();
+        function renderOnlineRoomLobby() {
+            const entryView = document.getElementById('onlineEntryView');
+            const roomView = document.getElementById('onlineRoomView');
+
+            if (!onlineState.active || !onlineState.roomData) {
+                entryView.classList.remove('hidden');
+                roomView.classList.add('hidden');
+                return;
+            }
+
+            entryView.classList.add('hidden');
+            roomView.classList.remove('hidden');
+
+            const data = onlineState.roomData;
+            const isHost = data.hostUid === currentUser?.uid;
+            document.getElementById('lobbyRoomCode').textContent = data.roomCode;
+
+            const list = document.getElementById('onlineSeatsList');
+            list.innerHTML = '';
+
+            for (let p = 1; p <= data.playerCount; p++) {
+                const meta = PLAYER_META[p];
+                const seat = data.seats[p];
+                const isMe = seat.uid === currentUser?.uid;
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-stone-950 px-3 py-2 rounded-xl border border-stone-800';
+
+                let rightActionHtml = `<span class="text-xs text-stone-400">${seat.type === 'ai' ? '🤖 电脑 AI' : (seat.type === 'human' ? (isMe ? '👤 你' : '👤 已入座') : '⏳ 空位')}</span>`;
+
+                // 房主可以把非人类座位在“空位”和“电脑 AI”之间一键切换
+                if (isHost && seat.type !== 'human') {
+                    rightActionHtml = `
+                        <button data-seat="${p}" class="toggle-online-ai px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                            seat.type === 'ai'
+                                ? 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50'
+                                : 'bg-stone-800 text-stone-300 border-stone-700 hover:border-amber-500/50'
+                        }">
+                            ${seat.type === 'ai' ? '🤖 已设为 AI (点此取消)' : '+ 填入电脑 AI'}
+                        </button>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full ${meta.colorClass}"></span>
+                        <span class="text-xs font-bold text-stone-200">${meta.name}</span>
+                    </div>
+                    <div>${rightActionHtml}</div>
+                `;
+                list.appendChild(row);
+            }
+
+            list.querySelectorAll('.toggle-online-ai').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const seatIdx = Number(e.currentTarget.dataset.seat);
+                    const curr = data.seats[seatIdx];
+                    const updatedSeats = { ...data.seats };
+                    if (curr.type === 'empty') {
+                        updatedSeats[seatIdx] = { type: 'ai', uid: 'ai', label: '电脑 AI' };
+                    } else {
+                        updatedSeats[seatIdx] = { type: 'empty', uid: null, label: '等待加入...' };
+                    }
+                    await pushOnlineUpdate({ seats: updatedSeats });
+                });
+            });
+
+            const startBtn = document.getElementById('startOnlineGameBtn');
+            if (isHost) {
+                startBtn.classList.remove('hidden');
+            } else {
+                startBtn.classList.add('hidden');
+            }
+        }
+
+        function startLocalGame() {
+            if (onlineState.active) {
+                if (onlineState.unsubscribe) onlineState.unsubscribe();
+                onlineState.active = false;
+                onlineState.roomCode = null;
+                onlineState.roomData = null;
+            }
+
+            const count = localConfig.playerCount;
+            const wallsPerPlayer = count === 4 ? 5 : 10;
+            const seats = {};
+            const pawns = {};
+            const wallsLeft = {};
+
+            for (let p = 1; p <= count; p++) {
+                const t = localConfig.types[p];
+                seats[p] = {
+                    type: t,
+                    uid: t === 'human' ? 'local' : 'ai',
+                    label: t === 'human' ? `${PLAYER_META[p].name}玩家` : '电脑 AI'
+                };
+                pawns[p] = { ...PLAYER_META[p].start };
+                wallsLeft[p] = wallsPerPlayer;
+            }
+
+            gameState.playerCount = count;
+            gameState.turn = 1;
+            gameState.actionMode = 'move';
+            gameState.seats = seats;
+            gameState.pawns = pawns;
+            gameState.wallsLeft = wallsLeft;
+            gameState.walls = [];
+            gameState.gameOver = false;
+            gameState.winner = null;
+            gameState.hoverWall = null;
+
+            document.getElementById('winModal').classList.add('hidden');
+            document.getElementById('winModal').classList.remove('flex');
+            closeLobbyModal();
+            onTurnChanged();
+        }
+
+        async function restartCurrentMatch() {
+            document.getElementById('winModal').classList.add('hidden');
+            document.getElementById('winModal').classList.remove('flex');
+
+            if (onlineState.active && onlineState.roomData) {
+                if (onlineState.roomData.hostUid !== currentUser?.uid) {
+                    showBanner('仅房主可以重置联机对局！', true);
+                    return;
+                }
+                const count = onlineState.roomData.playerCount;
+                const wallsPerPlayer = count === 4 ? 5 : 10;
+                const pawns = {};
+                const wallsLeft = {};
+                for (let p = 1; p <= count; p++) {
+                    pawns[p] = { ...PLAYER_META[p].start };
+                    wallsLeft[p] = wallsPerPlayer;
+                }
+                await pushOnlineUpdate({
+                    status: 'playing',
+                    turn: 1,
+                    pawns,
+                    wallsLeft,
+                    walls: [],
+                    gameOver: false,
+                    winner: null
+                });
+            } else {
+                startLocalGame();
+            }
+        }
+
+        function closeLobbyModal() {
+            const modal = document.getElementById('lobbyModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyTextFallback(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showBanner(`房间号 ${text} 已复制到剪贴板！`);
+        }
+
+        // 弹窗与按钮绑定
+        document.getElementById('openLobbyBtn').addEventListener('click', () => {
+            renderLocalSeatsSetup();
+            renderOnlineRoomLobby();
+            const modal = document.getElementById('lobbyModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+        document.getElementById('closeLobbyBtn').addEventListener('click', closeLobbyModal);
+
+        // 切换本地 / 联机选项卡
+        const tabLocalBtn = document.getElementById('tabLocalBtn');
+        const tabOnlineBtn = document.getElementById('tabOnlineBtn');
+        tabLocalBtn.addEventListener('click', () => {
+            tabLocalBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 transition';
+            tabOnlineBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-stone-400 hover:text-white transition';
+            document.getElementById('localSetupPanel').classList.remove('hidden');
+            document.getElementById('onlineSetupPanel').classList.add('hidden');
+        });
+        tabOnlineBtn.addEventListener('click', () => {
+            tabOnlineBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 transition';
+            tabLocalBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-stone-400 hover:text-white transition';
+            document.getElementById('onlineSetupPanel').classList.remove('hidden');
+            document.getElementById('localSetupPanel').classList.add('hidden');
         });
 
-        document.getElementById('restartBtn').addEventListener('click', resetGame);
-        document.getElementById('playAgainBtn').addEventListener('click', resetGame);
+        // 本地人数切换
+        document.getElementById('localCount2Btn').addEventListener('click', (e) => {
+            localConfig.playerCount = 2;
+            e.target.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50';
+            document.getElementById('localCount4Btn').className = 'px-3 py-1 rounded-lg text-xs font-bold bg-stone-800 text-stone-400 border border-stone-700';
+            renderLocalSeatsSetup();
+        });
+        document.getElementById('localCount4Btn').addEventListener('click', (e) => {
+            localConfig.playerCount = 4;
+            e.target.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50';
+            document.getElementById('localCount2Btn').className = 'px-3 py-1 rounded-lg text-xs font-bold bg-stone-800 text-stone-400 border border-stone-700';
+            renderLocalSeatsSetup();
+        });
+        document.getElementById('startLocalGameBtn').addEventListener('click', startLocalGame);
+
+        // 联机建房与入房
+        document.getElementById('createRoom2Btn').addEventListener('click', () => createOnlineRoom(2));
+        document.getElementById('createRoom4Btn').addEventListener('click', () => createOnlineRoom(4));
+        document.getElementById('joinRoomBtn').addEventListener('click', () => {
+            joinOnlineRoom(document.getElementById('joinRoomInput').value);
+        });
+        document.getElementById('lobbyLeaveBtn').addEventListener('click', leaveOnlineRoom);
+        document.getElementById('leaveRoomBtn').addEventListener('click', leaveOnlineRoom);
+
+        document.getElementById('copyRoomBtn').addEventListener('click', () => {
+            if (onlineState.roomCode) copyTextFallback(onlineState.roomCode);
+        });
+        document.getElementById('lobbyCopyCodeBtn').addEventListener('click', () => {
+            if (onlineState.roomCode) copyTextFallback(onlineState.roomCode);
+        });
+
+        // 房主点击开始联机对局（未满的空位自动转为 AI 或提醒）
+        document.getElementById('startOnlineGameBtn').addEventListener('click', async () => {
+            if (!onlineState.roomData) return;
+            const updatedSeats = { ...onlineState.roomData.seats };
+            for (let p = 1; p <= onlineState.roomData.playerCount; p++) {
+                if (updatedSeats[p].type === 'empty') {
+                    updatedSeats[p] = { type: 'ai', uid: 'ai', label: '电脑 AI' };
+                }
+            }
+            await pushOnlineUpdate({
+                status: 'playing',
+                seats: updatedSeats,
+                turn: 1
+            });
+            closeLobbyModal();
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', restartCurrentMatch);
+        document.getElementById('playAgainBtn').addEventListener('click', restartCurrentMatch);
 
         const rulesModal = document.getElementById('rulesModal');
         document.getElementById('rulesBtn').addEventListener('click', () => {
@@ -908,10 +1469,11 @@
             });
         });
 
-        // 启动初始化
-        window.onload = () => {
+        // 页面启动初始化
+        window.onload = async () => {
             initBoardDOM();
-            updateUI();
+            startLocalGame();
+            await initCloud();
         };
     </script>
 </body>
