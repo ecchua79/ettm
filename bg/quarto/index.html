@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quarto! 夸托棋 - 经典策略桌游</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #2c211b 0%, #17110e 100%);
+      color: #f3ece4;
+      min-height: 100vh;
+      user-select: none;
+      overflow-x: hidden;
+    }
+
+    /* 木质纹理面板 */
+    .wood-panel {
+      background: linear-gradient(145deg, #3a2b22, #291e17);
+      border: 1px solid rgba(217, 179, 130, 0.2);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* 棋盘底座 */
+    .board-base {
+      background: linear-gradient(135deg, #4b3629 0%, #32231a 100%);
+      border: 4px solid #6b4e3b;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65), inset 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 棋盘凹槽 */
+    .board-cell {
+      background: radial-gradient(circle, #221711 0%, #2f2018 85%, #3d2a20 100%);
+      border: 2px solid rgba(212, 163, 115, 0.25);
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.7);
+      transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .board-cell.can-place:hover {
+      border-color: #f59e0b;
+      background: radial-gradient(circle, #3d291c 0%, #4d3525 100%);
+      transform: scale(1.03);
+      cursor: pointer;
+    }
+
+    /* 获胜连线高亮 */
+    .board-cell.win-highlight {
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.8), inset 0 0 15px rgba(251, 191, 36, 0.5) !important;
+      animation: pulseWin 1.2s infinite alternate;
+    }
+
+    @keyframes pulseWin {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    /* 棋子槽位 */
+    .piece-slot {
+      transition: all 0.2s ease;
+    }
+
+    .piece-slot.selectable:hover {
+      transform: translateY(-4px) scale(1.06);
+      background-color: rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    /* 棋子 2.5D 立体效果 */
+    .piece-visual {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+    }
+
+    .piece-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3) translateY(-15px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    /* 按钮气泡光泽 */
+    .btn-wood {
+      background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+      border: 1px solid #f59e0b;
+      box-shadow: 0 4px 12px rgba(180, 83, 9, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: all 0.15s ease;
+    }
+    .btn-wood:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .btn-wood:active {
+      transform: translateY(1px);
+    }
+
+    .btn-quarto {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border: 2px solid #fca5a5;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+      animation: bounceSlight 1.5s infinite;
+    }
+
+    @keyframes bounceSlight {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6">
+
+  <!-- 顶部标题与控制栏 -->
+  <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center font-extrabold text-xl text-white shadow-lg border border-amber-400">
+        Q
+      </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-amber-100">QUARTO! <span class="text-sm font-normal text-amber-400/90 ml-1">夸托棋</span></h1>
+        <p class="text-xs text-stone-400">由对手决定你下哪一颗棋子</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- 游戏模式选择 -->
+      <select id="modeSelect" class="bg-stone-800 border border-stone-600 text-amber-100 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500">
+        <option value="ai-normal">🤖 人机对战 (普通 AI)</option>
+        <option value="ai-hard">🧠 人机对战 (大师 AI)</option>
+        <option value="pvp">👥 双人同屏对战</option>
+        <option value="online">🌐 好友联机对战</option>
+      </select>
+
+      <!-- 2x2 进阶规则开关 -->
+      <label class="flex items-center gap-1.5 bg-stone-800/90 border border-stone-700 px-3 py-2 rounded-xl text-xs sm:text-sm cursor-pointer hover:border-amber-500/50">
+        <input type="checkbox" id="rule2x2Toggle" class="accent-amber-500 w-4 h-4 rounded">
+        <span>2×2 进阶规则</span>
+      </label>
+
+      <button id="rulesBtn" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-xs sm:text-sm font-medium transition">
+        📖 规则
+      </button>
+      <button id="restartBtn" class="btn-wood px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white">
+        🔄 重新开始
+      </button>
+    </div>
+  </header>
+
+  <!-- 联机大厅与房间状态面板（仅在联机模式显示） -->
+  <div id="onlineBar" class="hidden w-full max-w-5xl wood-panel rounded-2xl p-3 sm:p-4 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-sky-500/40">
+    <div id="onlineLobbyControls" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <button id="createRoomBtn" class="btn-wood px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white">
+        ➕ 创建联机房间
+      </button>
+      <div class="flex items-center gap-1.5">
+        <input id="roomCodeInput" type="text" maxlength="6" placeholder="输入6位房间号" class="bg-stone-900 border border-stone-600 text-amber-100 text-xs sm:text-sm rounded-xl px-3 py-2 w-32 uppercase focus:outline-none focus:border-amber-500" />
+        <button id="joinRoomBtn" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold transition">
+          加入房间
+        </button>
+      </div>
+    </div>
+
+    <div id="onlineRoomInfo" class="hidden flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+      <div class="flex items-center gap-2 bg-black/40 px-3 py-1.5 rounded-xl border border-stone-700">
+        <span class="text-xs text-stone-400">房间号：</span>
+        <span id="displayRoomCode" class="font-mono font-extrabold text-amber-400 tracking-widest text-sm">------</span>
+        <button id="copyRoomBtn" class="text-xs bg-stone-700 hover:bg-stone-600 text-stone-200 px-2 py-0.5 rounded-lg transition">
+          复制
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="myRoleBadge" class="text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
+          观察中
+        </span>
+        <span id="opponentStatusBadge" class="text-xs px-2.5 py-1 rounded-lg bg-stone-800 text-stone-400 border border-stone-700">
+          等待对手加入...
+        </span>
+        <button id="leaveRoomBtn" class="text-xs text-red-400 hover:text-red-300 px-2 py-1">
+          退出房间
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 状态提示横幅 -->
+  <div id="statusBanner" class="w-full max-w-5xl wood-panel rounded-2xl p-3 sm:p-4 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span id="turnBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
+        玩家 1 回合
+      </span>
+      <p id="statusText" class="text-sm sm:text-base font-semibold text-amber-50">
+        请从右侧公共区挑选 1 颗棋子递给对手
+      </p>
+    </div>
+
+    <!-- 当前待放置的棋子展示区 -->
+    <div class="flex items-center gap-3 bg-black/30 px-4 py-1.5 rounded-xl border border-stone-700/80">
+      <span class="text-xs text-stone-400">当前待落棋子：</span>
+      <div id="activePieceDisplay" class="w-10 h-10 flex items-center justify-center">
+        <span class="text-xs text-stone-500 italic">尚未挑选</span>
+      </div>
+      <div id="activePieceTraits" class="text-xs text-amber-200/80 hidden sm:block"></div>
+    </div>
+  </div>
+
+  <!-- 主游戏区域：左侧棋盘 + 右侧公共备选区 -->
+  <main class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start my-auto">
+    
+    <!-- 4x4 棋盘区 (占 7 列) -->
+    <section class="lg:col-span-7 flex flex-col items-center">
+      <div class="board-base p-3 sm:p-5 rounded-3xl w-full max-w-[440px] aspect-square flex items-center justify-center">
+        <div id="boardGrid" class="grid grid-cols-4 gap-2.5 sm:gap-3.5 w-full h-full">
+          <!-- 16 个棋盘格由 JS 动态生成 -->
+        </div>
+      </div>
+
+      <!-- 获胜判定/属性提示 -->
+      <div id="winReasonBox" class="hidden mt-4 w-full max-w-[440px] bg-amber-500/20 border border-amber-400 rounded-2xl p-3 text-center">
+        <p id="winReasonText" class="text-sm sm:text-base font-bold text-amber-200"></p>
+      </div>
+    </section>
+
+    <!-- 16 颗备选棋子池 (占 5 列) -->
+    <section class="lg:col-span-5 wood-panel rounded-3xl p-4 sm:p-5 w-full">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+          <span>🪵 公共棋子区</span>
+          <span id="remainingCount" class="text-xs bg-stone-800 text-stone-300 px-2 py-0.5 rounded-full">剩余 16 颗</span>
+        </h2>
+        <span class="text-[11px] text-stone-400">高/矮 · 深/浅 · 圆/方 · 实/空</span>
+      </div>
+
+      <!-- 4x4 备选网格 -->
+      <div id="poolGrid" class="grid grid-cols-4 gap-2.5 sm:gap-3">
+        <!-- 16 颗棋子由 JS 动态生成 -->
+      </div>
+
+      <!-- 底部图例说明 -->
+      <div class="mt-4 pt-3 border-t border-stone-700/60 grid grid-cols-2 gap-2 text-[11px] text-stone-400">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#4a2e1b] border border-amber-500/40 inline-block"></span>
+          <span>深色 vs 浅色木纹</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-amber-400">大/小</span>
+          <span>表示 高棋子 vs 矮棋子</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-amber-400">● / ■</span>
+          <span>表示 圆形 vs 方形</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-amber-400">◎</span>
+          <span>中心黑洞表示 顶面空心</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="mt-6 text-center text-xs text-stone-500">
+    Quarto! 经典抽象策略游戏 · 任意 4 颗连线拥有至少 1 种相同属性即获胜
+  </footer>
+
+  <!-- 轻提示弹窗 (替代 alert) -->
+  <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-stone-900/95 border border-amber-500/50 text-amber-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs sm:text-sm font-medium hidden transition-opacity"></div>
+
+  <!-- 规则说明弹窗 -->
+  <div id="rulesModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="wood-panel max-w-lg w-full rounded-3xl p-6 relative">
+      <h3 class="text-xl font-extrabold text-amber-200 mb-3">📖 Quarto! 夸托棋规则</h3>
+      <div class="space-y-3 text-sm text-stone-300 leading-relaxed">
+        <p><strong class="text-amber-400">1. 16 颗独一无二的棋子：</strong>每颗棋子同时具备 4 种属性：
+          <br>• <strong>颜色</strong>：深色 / 浅色
+          <br>• <strong>高度</strong>：高（大尺寸）/ 矮（小尺寸）
+          <br>• <strong>形状</strong>：圆形 / 方形
+          <br>• <strong>顶面</strong>：实心 / 空心（中间带孔）
+        </p>
+        <p><strong class="text-amber-400">2. 核心玩法（替对手选子）：</strong>
+          <br>• 回合开始时，你从右侧公共区<strong>挑选 1 颗棋子交给对手</strong>。
+          <br>• 对手必须把这颗棋子放到棋盘的任意空位上，然后再从公共区挑 1 颗棋子交给你。
+        </p>
+        <p><strong class="text-amber-400">3. 获胜条件：</strong>
+          <br>• 只要棋盘上<strong>横、竖或斜向连成 4 颗棋子</strong>，且这 4 颗棋子<strong>至少有 1 种共同属性</strong>（例如全是高的、全是空心的、全是方形的或全是浅色的），落子者即刻获胜！
+        </p>
+        <p><strong class="text-amber-400">4. 2×2 进阶规则：</strong>
+          <br>• 开启后，棋盘上任意相邻的 <strong>2×2 小正方形</strong> 4 颗棋子具备共同属性也算获胜。
+        </p>
+      </div>
+      <button id="closeRulesBtn" class="btn-wood w-full mt-5 py-2.5 rounded-xl font-bold text-white">
+        明白了，开始对战！
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Quarto! 夸托棋完整游戏逻辑（支持单机 AI、双人同屏与实时联机）
+     */
+    const TRAIT_NAMES = [
+      ['浅色', '深色'],
+      ['矮', '高'],
+      ['圆形', '方形'],
+      ['实心', '空心']
+    ];
+
+    // 云端联机服务句柄（后台异步加载，不阻塞单机渲染）
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let fbFirestore = null;
+
+    async function initCloudAuth() {
+      if (!firebaseConfig || db) return;
+      try {
+        const [fbApp, fbAuth, firestoreMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+        fbFirestore = firestoreMod;
+        const app = fbApp.initializeApp(firebaseConfig);
+        db = firestoreMod.getFirestore(app);
+        auth = fbAuth.getAuth(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await fbAuth.signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await fbAuth.signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+      } catch (err) {
+        console.error('联机服务初始化异常:', err);
+      }
+    }
+
+    // 游戏状态
+    let board = Array(16).fill(null); // 4x4 棋盘，存放 pieceId (0..15) 或 null
+    let availablePieces = [];         // 公共区剩余 pieceId
+    let selectedPiece = null;         // 当前被挑选出来等待放置的 pieceId
+    let currentPlayer = 1;            // 1 = 玩家1 (房主), 2 = 玩家2 (客场/AI)
+    let phase = 'PICK';               // 'PICK' (选子给对方) 或 'PLACE' (放置拿到的棋子)
+    let gameOver = false;
+    let winningCells = [];
+    let isAiThinking = false;
+
+    // 联机房间状态
+    let roomId = null;
+    let myRole = 0; // 1 = 房主(玩家1), 2 = 客场(玩家2), 0 = 未入房
+    let opponentJoined = false;
+    let roomUnsubscribe = null;
+
+    // DOM 元素引用
+    const boardGrid = document.getElementById('boardGrid');
+    const poolGrid = document.getElementById('poolGrid');
+    const statusText = document.getElementById('statusText');
+    const turnBadge = document.getElementById('turnBadge');
+    const activePieceDisplay = document.getElementById('activePieceDisplay');
+    const activePieceTraits = document.getElementById('activePieceTraits');
+    const remainingCount = document.getElementById('remainingCount');
+    const modeSelect = document.getElementById('modeSelect');
+    const rule2x2Toggle = document.getElementById('rule2x2Toggle');
+    const winReasonBox = document.getElementById('winReasonBox');
+    const winReasonText = document.getElementById('winReasonText');
+
+    // 联机 UI 引用
+    const onlineBar = document.getElementById('onlineBar');
+    const onlineLobbyControls = document.getElementById('onlineLobbyControls');
+    const onlineRoomInfo = document.getElementById('onlineRoomInfo');
+    const displayRoomCode = document.getElementById('displayRoomCode');
+    const myRoleBadge = document.getElementById('myRoleBadge');
+    const opponentStatusBadge = document.getElementById('opponentStatusBadge');
+    const toastBox = document.getElementById('toastBox');
+
+    function showToast(msg) {
+      toastBox.textContent = msg;
+      toastBox.classList.remove('hidden');
+      clearTimeout(toastBox._timer);
+      toastBox._timer = setTimeout(() => {
+        toastBox.classList.add('hidden');
+      }, 2600);
+    }
+
+    // Web Audio 简易木头音效合成器
+    let audioCtx = null;
+    function playWoodSound(type = 'place') {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+        if (type === 'pick') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'place') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(65, now + 0.14);
+          gain.gain.setValueAtTime(0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === 'win') {
+          [440, 554.37, 659.25, 880].forEach((freq, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(freq, now + i * 0.1);
+            g.gain.setValueAtTime(0.25, now + i * 0.1);
+            g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.35);
+            o.start(now + i * 0.1);
+            o.stop(now + i * 0.1 + 0.35);
+          });
+        }
+      } catch (e) {
+        // 忽略音频限制错误
+      }
+    }
+
+    /**
+     * 获取棋子属性数组 [color, height, shape, top] (每项为 0 或 1)
+     */
+    function getTraits(pieceId) {
+      return [
+        (pieceId >> 0) & 1,
+        (pieceId >> 1) & 1,
+        (pieceId >> 2) & 1,
+        (pieceId >> 3) & 1
+      ];
+    }
+
+    /**
+     * 获取棋子中文描述
+     */
+    function getTraitDescription(pieceId) {
+      const t = getTraits(pieceId);
+      return `${TRAIT_NAMES[1][t[1]]} · ${TRAIT_NAMES[0][t[0]]} · ${TRAIT_NAMES[2][t[2]]} · ${TRAIT_NAMES[3][t[3]]}`;
+    }
+
+    /**
+     * 生成高颜值 SVG 棋子图形
+     */
+    function createPieceSVG(pieceId, isMini = false) {
+      const [isDark, isTall, isSquare, isHollow] = getTraits(pieceId);
+
+      // 尺寸：高棋子占满格 84%，矮棋子占 58%
+      const size = isTall ? 56 : 38;
+      const fillMain = isDark ? '#4a2c18' : '#e6c280';
+      const strokeColor = isDark ? '#9c6b43' : '#8c6229';
+      const innerHighlight = isDark ? '#694024' : '#f7dfa8';
+      const holeColor = '#1c120c';
+
+      let shapeMarkup = '';
+      if (isSquare) {
+        const offset = (64 - size) / 2;
+        const radius = isTall ? 10 : 7;
+        shapeMarkup += `
+          <rect x="${offset}" y="${offset + 3}" width="${size}" height="${size}" rx="${radius}" fill="rgba(0,0,0,0.45)" />
+          <rect x="${offset}" y="${offset}" width="${size}" height="${size}" rx="${radius}" fill="${fillMain}" stroke="${strokeColor}" stroke-width="3" />
+          <rect x="${offset + 4}" y="${offset + 4}" width="${size - 8}" height="${size - 8}" rx="${Math.max(3, radius - 3)}" fill="none" stroke="${innerHighlight}" stroke-width="1.5" opacity="0.65" />
+        `;
+      } else {
+        const r = size / 2;
+        shapeMarkup += `
+          <circle cx="32" cy="35" r="${r}" fill="rgba(0,0,0,0.45)" />
+          <circle cx="32" cy="32" r="${r}" fill="${fillMain}" stroke="${strokeColor}" stroke-width="3" />
+          <circle cx="32" cy="32" r="${r - 4.5}" fill="none" stroke="${innerHighlight}" stroke-width="1.5" opacity="0.65" />
+        `;
+      }
+
+      // 空心凹槽
+      if (isHollow) {
+        const holeR = isTall ? 11 : 7.5;
+        shapeMarkup += `
+          <circle cx="32" cy="32" r="${holeR}" fill="${holeColor}" stroke="${strokeColor}" stroke-width="2" />
+          <circle cx="32" cy="33.5" r="${holeR - 1.5}" fill="rgba(0,0,0,0.6)" />
+        `;
+      }
+
+      // 高度徽标辅助识别（高棋子顶部加一个精致小标记点）
+      if (isTall && !isHollow) {
+        shapeMarkup += `<circle cx="32" cy="32" r="3" fill="${innerHighlight}" opacity="0.8" />`;
+      }
+
+      return `
+        <svg viewBox="0 0 64 64" class="w-full h-full piece-visual overflow-visible">
+          ${shapeMarkup}
+        </svg>
+      `;
+    }
+
+    /**
+     * 获取所有需要检查的 4 子组合索引
+     */
+    function getWinLines() {
+      const lines = [
+        // 4 行
+        [0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15],
+        // 4 列
+        [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15],
+        // 2 对角线
+        [0, 5, 10, 15], [3, 6, 9, 12]
+      ];
+
+      // 进阶 2x2 规则
+      if (rule2x2Toggle.checked) {
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const idx = r * 4 + c;
+            lines.push([idx, idx + 1, idx + 4, idx + 5]);
+          }
+        }
+      }
+      return lines;
+    }
+
+    /**
+     * 检查给定棋盘状态是否获胜
+     * 返回 { won: boolean, cells: number[], sharedTraits: string[] }
+     */
+    function checkWin(boardState, force2x2 = null) {
+      const lines = getWinLines(force2x2);
+      for (const line of lines) {
+        const pieces = line.map(idx => boardState[idx]);
+        if (pieces.includes(null)) continue;
+
+        // 检查 4 个二进制属性位是否有任意一位全为 1 或全为 0
+        let allOnes = 15;  // 0b1111
+        let allZeros = 15; // 0b1111
+        for (const p of pieces) {
+          allOnes &= p;
+          allZeros &= (~p & 15);
+        }
+
+        const matchedMask = allOnes | allZeros;
+        if (matchedMask !== 0) {
+          const sharedTraits = [];
+          for (let bit = 0; bit < 4; bit++) {
+            if ((matchedMask >> bit) & 1) {
+              const val = (pieces[0] >> bit) & 1;
+              sharedTraits.push(`全是${TRAIT_NAMES[bit][val]}`);
+            }
+          }
+          return { won: true, cells: line, sharedTraits };
+        }
+      }
+      return { won: false, cells: [], sharedTraits: [] };
+    }
+
+    /**
+     * 获取所有需要检查的 4 子组合索引
+     */
+    function getWinLines(force2x2 = null) {
+      const lines = [
+        [0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15],
+        [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15],
+        [0, 5, 10, 15], [3, 6, 9, 12]
+      ];
+
+      const use2x2 = force2x2 !== null ? force2x2 : rule2x2Toggle.checked;
+      if (use2x2) {
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const idx = r * 4 + c;
+            lines.push([idx, idx + 1, idx + 4, idx + 5]);
+          }
+        }
+      }
+      return lines;
+    }
+
+    /**
+     * 初始化 / 重置游戏
+     */
+    async function initGame() {
+      const mode = modeSelect.value;
+
+      if (mode === 'online') {
+        onlineBar.classList.remove('hidden');
+        // 如果已在联机房间内，由房主同步重置对局
+        if (roomId && db && currentUser) {
+          await syncOnlineReset();
+          return;
+        }
+      } else {
+        onlineBar.classList.add('hidden');
+        leaveOnlineRoom(false);
+      }
+
+      board = Array(16).fill(null);
+      availablePieces = Array.from({ length: 16 }, (_, i) => i);
+      selectedPiece = null;
+      currentPlayer = 1;
+      phase = 'PICK';
+      gameOver = false;
+      winningCells = [];
+      isAiThinking = false;
+      winReasonBox.classList.add('hidden');
+      render();
+    }
+
+    /**
+     * 生成 6 位易读房间码
+     */
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    /**
+     * 创建联机房间
+     */
+    async function createOnlineRoom() {
+      if (!currentUser) await initCloudAuth();
+      if (!db || !currentUser || !fbFirestore) {
+        showToast('联机服务暂不可用，请稍后再试');
+        return;
+      }
+
+      const code = generateRoomCode();
+      const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', code);
+
+      const initialData = {
+        hostId: currentUser.uid,
+        guestId: null,
+        board: JSON.stringify(Array(16).fill(null)),
+        availablePieces: Array.from({ length: 16 }, (_, i) => i),
+        selectedPiece: null,
+        currentPlayer: 1,
+        phase: 'PICK',
+        gameOver: false,
+        winningCells: [],
+        winReason: '',
+        rule2x2: rule2x2Toggle.checked,
+        updatedAt: Date.now()
+      };
+
+      try {
+        await fbFirestore.setDoc(roomRef, initialData);
+        roomId = code;
+        myRole = 1;
+        opponentJoined = false;
+        subscribeToRoom(code);
+        showToast(`房间 ${code} 创建成功！快分享给好友吧`);
+      } catch (e) {
+        console.error(e);
+        showToast('创建房间失败，请重试');
+      }
+    }
+
+    /**
+     * 加入联机房间
+     */
+    async function joinOnlineRoom() {
+      const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('请输入有效的房间号');
+        return;
+      }
+      if (!currentUser) await initCloudAuth();
+      if (!db || !currentUser || !fbFirestore) {
+        showToast('联机服务暂不可用');
+        return;
+      }
+
+      const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', code);
+      try {
+        const snap = await fbFirestore.getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast('未找到该房间，请检查房间号');
+          return;
+        }
+        const data = snap.data();
+        if (data.hostId === currentUser.uid) {
+          roomId = code;
+          myRole = 1;
+        } else if (!data.guestId || data.guestId === currentUser.uid) {
+          await fbFirestore.updateDoc(roomRef, { guestId: currentUser.uid, updatedAt: Date.now() });
+          roomId = code;
+          myRole = 2;
+        } else {
+          showToast('该房间已满员，正在以观战模式进入');
+          roomId = code;
+          myRole = 0;
+        }
+        subscribeToRoom(code);
+        showToast(`已进入房间 ${code}`);
+      } catch (e) {
+        console.error(e);
+        showToast('加入房间失败');
+      }
+    }
+
+    /**
+     * 实时监听房间状态变化
+     */
+    function subscribeToRoom(code) {
+      if (roomUnsubscribe) roomUnsubscribe();
+      const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', code);
+
+      onlineLobbyControls.classList.add('hidden');
+      onlineRoomInfo.classList.remove('hidden');
+      displayRoomCode.textContent = code;
+      myRoleBadge.textContent = myRole === 1 ? '我是玩家 1 (房主)' : myRole === 2 ? '我是玩家 2 (客场)' : '观战者';
+
+      roomUnsubscribe = fbFirestore.onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+
+        const prevPhase = phase;
+        const prevBoardStr = JSON.stringify(board);
+
+        board = JSON.parse(data.board);
+        availablePieces = data.availablePieces || [];
+        selectedPiece = data.selectedPiece;
+        currentPlayer = data.currentPlayer;
+        phase = data.phase;
+        gameOver = data.gameOver;
+        winningCells = data.winningCells || [];
+        opponentJoined = Boolean(data.guestId);
+        rule2x2Toggle.checked = Boolean(data.rule2x2);
+
+        if (opponentJoined) {
+          opponentStatusBadge.textContent = '✅ 对手已就位';
+          opponentStatusBadge.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else {
+          opponentStatusBadge.textContent = '⏳ 等待对手加入...';
+          opponentStatusBadge.className = 'text-xs px-2.5 py-1 rounded-lg bg-stone-800 text-stone-400 border border-stone-700';
+        }
+
+        // 音效反馈
+        if (prevPhase !== phase && !gameOver) {
+          playWoodSound(phase === 'PLACE' ? 'pick' : 'place');
+        } else if (prevBoardStr !== JSON.stringify(board) && gameOver) {
+          playWoodSound(winningCells.length > 0 ? 'win' : 'place');
+        }
+
+        if (gameOver && data.winReason) {
+          winReasonBox.classList.remove('hidden');
+          winReasonText.textContent = data.winReason;
+        } else {
+          winReasonBox.classList.add('hidden');
+        }
+
+        render();
+      }, (error) => {
+        console.error('房间同步出错:', error);
+        showToast('房间连接中断，请尝试重新加入');
+      });
+    }
+
+    /**
+     * 退出联机房间
+     */
+    function leaveOnlineRoom(resetUi = true) {
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      roomId = null;
+      myRole = 0;
+      opponentJoined = false;
+      if (resetUi) {
+        onlineLobbyControls.classList.remove('hidden');
+        onlineRoomInfo.classList.add('hidden');
+        initGame();
+      }
+    }
+
+    /**
+     * 联机模式下重置棋局
+     */
+    async function syncOnlineReset() {
+      if (!roomId || !db || !currentUser || !fbFirestore) return;
+      const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', roomId);
+      try {
+        await fbFirestore.updateDoc(roomRef, {
+          board: JSON.stringify(Array(16).fill(null)),
+          availablePieces: Array.from({ length: 16 }, (_, i) => i),
+          selectedPiece: null,
+          currentPlayer: 1,
+          phase: 'PICK',
+          gameOver: false,
+          winningCells: [],
+          winReason: '',
+          rule2x2: rule2x2Toggle.checked,
+          updatedAt: Date.now()
+        });
+        showToast('已重置本局棋盘');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    /**
+     * 玩家动作 1：从公共区挑选棋子递给对方
+     */
+    async function handlePickPiece(pieceId) {
+      if (gameOver || isAiThinking || phase !== 'PICK') return;
+      if (!availablePieces.includes(pieceId)) return;
+
+      const isOnline = modeSelect.value === 'online';
+      if (isOnline) {
+        if (!roomId || myRole !== currentPlayer || !fbFirestore) return;
+        const nextAvailable = availablePieces.filter(id => id !== pieceId);
+        const nextPlayer = currentPlayer === 1 ? 2 : 1;
+        const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', roomId);
+        await fbFirestore.updateDoc(roomRef, {
+          selectedPiece: pieceId,
+          availablePieces: nextAvailable,
+          currentPlayer: nextPlayer,
+          phase: 'PLACE',
+          updatedAt: Date.now()
+        });
+        return;
+      }
+
+      playWoodSound('pick');
+      selectedPiece = pieceId;
+      availablePieces = availablePieces.filter(id => id !== pieceId);
+
+      // 切换回合与阶段：对方必须放置这颗棋子
+      currentPlayer = currentPlayer === 1 ? 2 : 1;
+      phase = 'PLACE';
+      render();
+
+      // 如果轮到 AI，触发 AI 操作
+      triggerAiIfNeeded();
+    }
+
+    /**
+     * 玩家动作 2：将拿到的棋子放到棋盘空位
+     */
+    async function handlePlacePiece(cellIdx) {
+      if (gameOver || isAiThinking || phase !== 'PLACE') return;
+      if (board[cellIdx] !== null || selectedPiece === null) return;
+
+      const isOnline = modeSelect.value === 'online';
+      if (isOnline) {
+        if (!roomId || myRole !== currentPlayer || !fbFirestore) return;
+        const nextBoard = [...board];
+        nextBoard[cellIdx] = selectedPiece;
+        const result = checkWin(nextBoard);
+        let nextGameOver = false;
+        let nextWinningCells = [];
+        let nextWinReason = '';
+        let nextPhase = 'PICK';
+
+        if (result.won) {
+          nextGameOver = true;
+          nextWinningCells = result.cells;
+          nextWinReason = `🎉 QUARTO! 共同属性：【${result.sharedTraits.join('、')}】`;
+        } else if (availablePieces.length === 0) {
+          nextGameOver = true;
+          nextWinReason = `🤝 棋盘已满，双方势均力敌，平局！`;
+        }
+
+        const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', roomId);
+        await fbFirestore.updateDoc(roomRef, {
+          board: JSON.stringify(nextBoard),
+          selectedPiece: null,
+          phase: nextPhase,
+          gameOver: nextGameOver,
+          winningCells: nextWinningCells,
+          winReason: nextWinReason,
+          updatedAt: Date.now()
+        });
+        return;
+      }
+
+      playWoodSound('place');
+      board[cellIdx] = selectedPiece;
+      selectedPiece = null;
+
+      // 检查是否达成 Quarto!
+      const result = checkWin(board);
+      if (result.won) {
+        gameOver = true;
+        winningCells = result.cells;
+        playWoodSound('win');
+        winReasonBox.classList.remove('hidden');
+        winReasonText.textContent = `🎉 QUARTO! 共同属性：【${result.sharedTraits.join('、')}】`;
+        render();
+        return;
+      }
+
+      // 检查是否平局
+      if (availablePieces.length === 0) {
+        gameOver = true;
+        winReasonBox.classList.remove('hidden');
+        winReasonText.textContent = `🤝 棋盘已满，双方势均力敌，平局！`;
+        render();
+        return;
+      }
+
+      // 落子后未结束，当前玩家继续从公共区挑一颗棋子递给对手
+      phase = 'PICK';
+      render();
+
+      // 如果当前玩家是 AI，AI 需要再挑一颗棋子
+      triggerAiIfNeeded();
+    }
+
+    /**
+     * AI 决策调度
+     */
+    function triggerAiIfNeeded() {
+      const mode = modeSelect.value;
+      if (mode === 'pvp' || mode === 'online' || gameOver || currentPlayer !== 2) return;
+
+      isAiThinking = true;
+      render();
+
+      setTimeout(() => {
+        if (phase === 'PLACE') {
+          const bestCell = chooseAiPlacement(mode === 'ai-hard');
+          isAiThinking = false;
+          handlePlacePiece(bestCell);
+        } else if (phase === 'PICK') {
+          const bestPiece = chooseAiPieceToGive(mode === 'ai-hard');
+          isAiThinking = false;
+          handlePickPiece(bestPiece);
+        }
+      }, 550);
+    }
+
+    /**
+     * AI 逻辑 1：选择最佳落子位置
+     */
+    function chooseAiPlacement(isHard) {
+      const emptyCells = board.map((v, i) => v === null ? i : null).filter(v => v !== null);
+
+      // 1. 优先寻找能直接获胜的位置
+      for (const cell of emptyCells) {
+        const tempBoard = [...board];
+        tempBoard[cell] = selectedPiece;
+        if (checkWin(tempBoard).won) {
+          return cell;
+        }
+      }
+
+      if (!isHard) {
+        // 普通模式：随机挑选空位（略微偏向中心/角落）
+        return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      }
+
+      // 大师模式：评估每个落子点后，是否还能找到一颗“安全棋子”递给对手
+      let bestScore = -Infinity;
+      let bestCells = [];
+
+      for (const cell of emptyCells) {
+        const tempBoard = [...board];
+        tempBoard[cell] = selectedPiece;
+
+        // 计算落子后，公共区还有多少颗不会让对手直接获胜的“安全棋子”
+        let safePieceCount = 0;
+        for (const p of availablePieces) {
+          if (!canPieceWinImmediately(tempBoard, p)) {
+            safePieceCount++;
+          }
+        }
+
+        // 位置战略权重（中心与四角的连线更多）
+        const positionalBonus = [0, 3, 5, 6, 9, 10, 12, 15].includes(cell) ? 0.5 : 0;
+        // 尽量避免给对手留下偶数个安全子导致自己陷入必败态，同时确保至少有安全子可给
+        const score = (safePieceCount > 0 ? 10 : -100) + safePieceCount + positionalBonus;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestCells = [cell];
+        } else if (score === bestScore) {
+          bestCells.push(cell);
+        }
+      }
+
+      return bestCells[Math.floor(Math.random() * bestCells.length)];
+    }
+
+    /**
+     * 判断某颗棋子在当前棋盘上是否存在一步致胜的空位
+     */
+    function canPieceWinImmediately(boardState, pieceId) {
+      for (let i = 0; i < 16; i++) {
+        if (boardState[i] === null) {
+          const copy = [...boardState];
+          copy[i] = pieceId;
+          if (checkWin(copy).won) return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * AI 逻辑 2：挑选一颗棋子递给人类玩家
+     */
+    function chooseAiPieceToGive(isHard) {
+      // 过滤出不会让玩家一步获胜的“安全棋子”
+      const safePieces = availablePieces.filter(p => !canPieceWinImmediately(board, p));
+
+      if (safePieces.length === 0) {
+        // 如果所有棋子都会输，无奈随机选一颗
+        return availablePieces[Math.floor(Math.random() * availablePieces.length)];
+      }
+
+      if (!isHard) {
+        return safePieces[Math.floor(Math.random() * safePieces.length)];
+      }
+
+      // 大师模式：在安全棋子中，选择最不容易帮人类凑出“三子听牌”的棋子
+      let bestScore = -Infinity;
+      let bestCandidates = [];
+
+      for (const p of safePieces) {
+        let threatCreated = 0;
+        // 模拟人类把 p 放到任意空位后，增加了多少个“潜在听牌线”
+        for (let i = 0; i < 16; i++) {
+          if (board[i] === null) {
+            const tempBoard = [...board];
+            tempBoard[i] = p;
+            threatCreated += countThreeInARowThreats(tempBoard);
+          }
+        }
+        const score = -threatCreated;
+        if (score > bestScore) {
+          bestScore = score;
+          bestCandidates = [p];
+        } else if (score === bestScore) {
+          bestCandidates.push(p);
+        }
+      }
+
+      return bestCandidates[Math.floor(Math.random() * bestCandidates.length)];
+    }
+
+    /**
+     * 统计棋盘上已放 3 颗且具备共同属性的潜在威胁线数量
+     */
+    function countThreeInARowThreats(boardState) {
+      let threats = 0;
+      const lines = getWinLines();
+      for (const line of lines) {
+        const filled = line.map(idx => boardState[idx]).filter(v => v !== null);
+        if (filled.length === 3) {
+          let allOnes = 15, allZeros = 15;
+          for (const p of filled) {
+            allOnes &= p;
+            allZeros &= (~p & 15);
+          }
+          if ((allOnes | allZeros) !== 0) threats++;
+        }
+      }
+      return threats;
+    }
+
+    /**
+     * 渲染整个界面
+     */
+    function render() {
+      const mode = modeSelect.value;
+      const isPvp = mode === 'pvp';
+      const isOnline = mode === 'online';
+
+      let p1Name = isPvp ? '玩家 1' : '你';
+      let p2Name = isPvp ? '玩家 2' : 'AI 电脑';
+      if (isOnline) {
+        p1Name = myRole === 1 ? '你 (玩家1)' : '玩家 1 (房主)';
+        p2Name = myRole === 2 ? '你 (玩家2)' : '玩家 2 (客场)';
+      }
+      const activeName = currentPlayer === 1 ? p1Name : p2Name;
+      const isMyTurnOnline = !isOnline || (roomId && myRole === currentPlayer);
+
+      // 1. 更新顶部状态栏
+      if (isOnline && !roomId) {
+        turnBadge.textContent = '联机大厅';
+        turnBadge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/40';
+        statusText.textContent = '请点击上方“创建联机房间”或输入好友的房间号加入对战';
+      } else if (gameOver) {
+        turnBadge.textContent = '对局结束';
+        turnBadge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-500/40';
+        statusText.textContent = winningCells.length > 0 ? `🏆 ${activeName} 喊出 QUARTO! 赢得胜利！` : '🤝 棋局以平局收场！';
+      } else {
+        turnBadge.textContent = `${activeName} 回合`;
+        turnBadge.className = currentPlayer === 1
+          ? 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/40';
+
+        if (isAiThinking) {
+          statusText.textContent = `🤔 ${p2Name} 正在思考中...`;
+        } else if (isOnline && !isMyTurnOnline) {
+          statusText.textContent = phase === 'PICK'
+            ? `⏳ 等待【${activeName}】从右侧挑选棋子...`
+            : `⏳ 等待【${activeName}】将棋子放入棋盘...`;
+        } else if (phase === 'PICK') {
+          statusText.textContent = `👉 请【${activeName}】从右侧挑选 1 颗棋子递给对手`;
+        } else {
+          statusText.textContent = `📍 请【${activeName}】将拿到的棋子放入左侧棋盘空位`;
+        }
+      }
+
+      // 2. 更新当前待放置棋子预览
+      if (selectedPiece !== null) {
+        activePieceDisplay.innerHTML = createPieceSVG(selectedPiece, true);
+        activePieceTraits.textContent = getTraitDescription(selectedPiece);
+      } else {
+        activePieceDisplay.innerHTML = '<span class="text-xs text-stone-500 italic">待挑选</span>';
+        activePieceTraits.textContent = '';
+      }
+
+      // 3. 渲染 4x4 棋盘
+      boardGrid.innerHTML = '';
+      for (let i = 0; i < 16; i++) {
+        const cell = document.createElement('div');
+        const piece = board[i];
+        const canPlace = !gameOver && !isAiThinking && isMyTurnOnline && phase === 'PLACE' && piece === null;
+        const isWinCell = winningCells.includes(i);
+
+        cell.className = `board-cell rounded-2xl flex items-center justify-center p-1.5 sm:p-2 relative ${canPlace ? 'can-place' : ''} ${isWinCell ? 'win-highlight' : ''}`;
+
+        if (piece !== null) {
+          cell.innerHTML = `<div class="w-full h-full piece-pop">${createPieceSVG(piece)}</div>`;
+          cell.title = getTraitDescription(piece);
+        } else if (canPlace) {
+          cell.innerHTML = `<div class="w-3 h-3 rounded-full bg-amber-400/20 pointer-events-none"></div>`;
+          cell.addEventListener('click', () => handlePlacePiece(i));
+        }
+
+        boardGrid.appendChild(cell);
+      }
+
+      // 4. 渲染 16 颗备选区
+      remainingCount.textContent = `剩余 ${availablePieces.length} 颗`;
+      poolGrid.innerHTML = '';
+      for (let id = 0; id < 16; id++) {
+        const slot = document.createElement('div');
+        const isAvailable = availablePieces.includes(id);
+        const canPick = !gameOver && !isAiThinking && isMyTurnOnline && phase === 'PICK' && isAvailable;
+
+        slot.className = `piece-slot aspect-square rounded-2xl border flex items-center justify-center p-1.5 relative ${
+          isAvailable
+            ? 'bg-stone-900/60 border-stone-700/80 ' + (canPick ? 'selectable border-amber-500/40' : '')
+            : 'bg-black/20 border-stone-800/40 opacity-20'
+        }`;
+
+        if (isAvailable) {
+          slot.innerHTML = createPieceSVG(id);
+          slot.title = getTraitDescription(id);
+          if (canPick) {
+            slot.addEventListener('click', () => handlePickPiece(id));
+          }
+        } else if (selectedPiece === id) {
+          slot.innerHTML = `<span class="text-[10px] text-amber-400 font-bold">已选</span>`;
+          slot.classList.remove('opacity-20');
+          slot.classList.add('border-amber-500', 'bg-amber-500/10');
+        }
+
+        poolGrid.appendChild(slot);
+      }
+    }
+
+    // 事件监听
+    document.getElementById('restartBtn').addEventListener('click', initGame);
+    modeSelect.addEventListener('change', initGame);
+    document.getElementById('createRoomBtn').addEventListener('click', createOnlineRoom);
+    document.getElementById('joinRoomBtn').addEventListener('click', joinOnlineRoom);
+    document.getElementById('leaveRoomBtn').addEventListener('click', () => leaveOnlineRoom(true));
+    document.getElementById('copyRoomBtn').addEventListener('click', () => {
+      if (!roomId) return;
+      const tempInput = document.createElement('input');
+      tempInput.value = roomId;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`已复制房间号：${roomId}`);
+    });
+
+    rule2x2Toggle.addEventListener('change', async () => {
+      if (modeSelect.value === 'online' && roomId && db && myRole === 1 && fbFirestore) {
+        const roomRef = fbFirestore.doc(db, 'artifacts', appId, 'public', 'data', 'quarto_rooms', roomId);
+        await fbFirestore.updateDoc(roomRef, { rule2x2: rule2x2Toggle.checked, updatedAt: Date.now() });
+        return;
+      }
+      // 切换规则时如果在对局中则重新评估
+      if (board.every(v => v === null)) return;
+      const res = checkWin(board);
+      if (res.won && !gameOver) {
+        gameOver = true;
+        winningCells = res.cells;
+        winReasonBox.classList.remove('hidden');
+        winReasonText.textContent = `🎉 QUARTO! 共同属性：【${res.sharedTraits.join('、')}】`;
+      }
+      render();
+    });
+
+    // 规则弹窗控制
+    const rulesModal = document.getElementById('rulesModal');
+    document.getElementById('rulesBtn').addEventListener('click', () => {
+      rulesModal.classList.remove('hidden');
+      rulesModal.classList.add('flex');
+    });
+    document.getElementById('closeRulesBtn').addEventListener('click', () => {
+      rulesModal.classList.add('hidden');
+      rulesModal.classList.remove('flex');
+    });
+    rulesModal.addEventListener('click', (e) => {
+      if (e.target === rulesModal) {
+        rulesModal.classList.add('hidden');
+        rulesModal.classList.remove('flex');
+      }
+    });
+
+    // 立即初始化游戏并渲染棋盘（不等待网络模块）
+    initGame();
+    // 后台异步预热联机服务
+    initCloudAuth();
+  </script>
+</body>
+</html>
