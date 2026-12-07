@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blokus 格格不入 · 在线联机与 AI 版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 60%, #090d16 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 棋盘网格与触控优化 */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(0, 1fr));
+      grid-template-rows: repeat(20, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 560px;
+      touch-action: none;
+      background: #0f172a;
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .cell {
+      position: relative;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    /* 四个起始角落标记 */
+    .corner-0::after { content: ''; position: absolute; inset: 22%; border-radius: 9999px; border: 2px dashed rgba(248, 113, 113, 0.55); pointer-events: none; }
+    .corner-1::after { content: ''; position: absolute; inset: 22%; border-radius: 9999px; border: 2px dashed rgba(250, 204, 21, 0.55); pointer-events: none; }
+    .corner-2::after { content: ''; position: absolute; inset: 22%; border-radius: 9999px; border: 2px dashed rgba(96, 165, 250, 0.55); pointer-events: none; }
+    .corner-3::after { content: ''; position: absolute; inset: 22%; border-radius: 9999px; border: 2px dashed rgba(74, 222, 128, 0.55); pointer-events: none; }
+
+    /* 四种玩家颜色质感 */
+    .piece-0 {
+      background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(127,29,29,0.55);
+      border-color: rgba(254, 202, 202, 0.35);
+    }
+    .piece-1 {
+      background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -2px 3px rgba(113,63,18,0.5);
+      border-color: rgba(254, 240, 138, 0.4);
+    }
+    .piece-2 {
+      background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(30,58,138,0.55);
+      border-color: rgba(191, 219, 254, 0.35);
+    }
+    .piece-3 {
+      background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(20,83,45,0.55);
+      border-color: rgba(187, 247, 208, 0.35);
+    }
+
+    .preview-valid {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+      filter: brightness(1.18);
+      z-index: 10;
+    }
+    .preview-invalid {
+      background: rgba(239, 68, 68, 0.45) !important;
+      outline: 2px dashed #fca5a5;
+      outline-offset: -2px;
+      z-index: 10;
+    }
+
+    /* 迷你棋块网格 */
+    .mini-grid {
+      display: grid;
+      gap: 2px;
+    }
+    .mini-cell {
+      width: 11px;
+      height: 11px;
+      border-radius: 2.5px;
+    }
+    @media (min-width: 640px) {
+      .mini-cell {
+        width: 13px;
+        height: 13px;
+        border-radius: 3px;
+      }
+    }
+
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- 顶部导航栏 -->
+  <header class="border-b border-slate-800/80 bg-slate-900/75 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="grid grid-cols-2 gap-0.5 w-8 h-8 p-1 rounded-xl bg-slate-800 border border-slate-700 shadow-inner">
+          <span class="rounded-xs bg-red-500"></span>
+          <span class="rounded-xs bg-yellow-400"></span>
+          <span class="rounded-xs bg-blue-500"></span>
+          <span class="rounded-xs bg-green-500"></span>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            BLOKUS
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              联机 & AI
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">角对角连接 · 同色不贴边 · 剩余格子越少越胜</p>
+        </div>
+      </div>
+
+      <!-- 房间与模式控制 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="roomBadge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-slate-400">房间:</span>
+          <span id="roomCodeDisplay" class="font-mono font-bold text-indigo-300 tracking-wider"></span>
+          <button id="copyRoomBtn" type="button" class="ml-1 px-1.5 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
+            复制
+          </button>
+        </div>
+
+        <button id="openLobbyBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition">
+          联机 / 房间大厅
+        </button>
+
+        <button id="quickSoloBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition">
+          单人 vs 3 AI
+        </button>
+
+        <button id="rulesBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 border border-slate-700/80 text-slate-300 text-xs sm:text-sm font-medium transition">
+          规则
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 消息提示条 -->
+  <div id="toastBanner" class="max-w-7xl mx-auto px-3 sm:px-6 mt-3 hidden">
+    <div id="toastBox" class="px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-2 shadow-lg">
+      <span id="toastText"></span>
+      <button id="closeToastBtn" type="button" class="text-xs opacity-70 hover:opacity-100 px-1.5 py-0.5">✕</button>
+    </div>
+  </div>
+
+  <!-- 主体对战区域 -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左侧：4位玩家状态、座位控制与战绩 -->
+      <section class="lg:col-span-3 space-y-4">
+        <div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span>玩家座位与剩余格子</span>
+            </h2>
+            <span id="syncStatusText" class="text-[11px] text-slate-400">本地模式</span>
+          </div>
+
+          <div id="playersList" class="space-y-2.5"></div>
+
+          <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <button id="checkMovesBtn" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 active:scale-95 border border-indigo-500/40 text-indigo-300 text-xs sm:text-sm font-semibold transition disabled:opacity-40 disabled:pointer-events-none">
+              一键检查
+            </button>
+            <button id="passTurnBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 border border-amber-500/40 text-amber-300 text-xs sm:text-sm font-semibold transition disabled:opacity-40 disabled:pointer-events-none">
+              跳过本回合
+            </button>
+            <button id="resetGameBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition">
+              重开一局
+            </button>
+          </div>
+        </div>
+
+        <!-- 实时对局动态 -->
+        <div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 shadow-xl">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">对局动态</h3>
+          <div id="moveLog" class="space-y-1.5 max-h-44 overflow-y-auto text-xs text-slate-300 pr-1"></div>
+        </div>
+      </section>
+
+      <!-- 中间：20x20 棋盘 -->
+      <section class="lg:col-span-5 flex flex-col items-center">
+        <div class="w-full flex items-center justify-between mb-2.5 px-1">
+          <div id="turnIndicator" class="flex items-center gap-2 text-sm font-bold"></div>
+          <div class="text-xs text-slate-400">
+            点击棋盘放置 · 移动端可点格预览后确认
+          </div>
+        </div>
+
+        <div id="board" class="board-grid" role="grid" aria-label="Blokus 20x20 棋盘"></div>
+
+        <!-- 移动端快捷确认放置栏 -->
+        <div id="mobileActionBar" class="w-full max-w-[560px] mt-3 flex items-center justify-between gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5">
+          <div id="selectedPieceSummary" class="text-xs text-slate-300 truncate pl-1">
+            当前未选中棋块
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="rotateBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-white transition">
+              ↻ 旋转
+            </button>
+            <button id="flipBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-white transition">
+              ⇄ 翻转
+            </button>
+            <button id="confirmPlaceBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition disabled:opacity-40 disabled:pointer-events-none" disabled>
+              确认落子
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧：当前玩家棋块库 -->
+      <section class="lg:col-span-4 rounded-2xl bg-slate-900/85 border border-slate-800 p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-200">可用棋块库</h2>
+            <p id="dockSubtitle" class="text-xs text-slate-400">选择一块拼图并放到棋盘上</p>
+          </div>
+          <span id="remainingPiecesCount" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            21 块
+          </span>
+        </div>
+
+        <!-- 棋块变形控制台 -->
+        <div class="grid grid-cols-3 gap-2 mb-3.5">
+          <button id="dockRotateBtn" type="button" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            ↻ 顺时针旋转 (R)
+          </button>
+          <button id="dockFlipBtn" type="button" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            ⇄ 左右翻转 (F)
+          </button>
+          <button id="dockResetOrientBtn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 active:scale-95 border border-slate-700/70 text-xs font-medium text-slate-400 transition">
+            ↺ 还原形态
+          </button>
+        </div>
+
+        <!-- 当前选中棋块放大预览 -->
+        <div class="mb-3.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div id="activePiecePreview" class="min-w-[68px] min-h-[68px] flex items-center justify-center rounded-lg bg-slate-900/90 border border-slate-800 p-2"></div>
+            <div>
+              <div id="activePieceName" class="text-sm font-bold text-white">请选择棋块</div>
+              <div id="activePieceHint" class="text-xs text-slate-400 mt-0.5">支持鼠标悬停预览或点击落子</div>
+            </div>
+          </div>
+          <span id="activePieceSize" class="text-xs font-mono px-2 py-1 rounded-lg bg-slate-800 text-indigo-300 border border-slate-700">0 格</span>
+        </div>
+
+        <!-- 全部剩余棋块网格 -->
+        <div id="piecesTray" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2.5 max-h-[430px] overflow-y-auto pr-1"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 联机 / 房间大厅模态框 -->
+  <div id="lobbyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">联机房间与 AI 配置</h3>
+          <p class="text-xs text-slate-400">支持多浏览器/多设备实时联机，也可随时添加 AI 机器人</p>
+        </div>
+        <button id="closeLobbyBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+        <!-- 玩家昵称 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">你的昵称</label>
+          <input id="nicknameInput" type="text" maxlength="16" placeholder="输入你的名字" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <!-- 创建或加入房间 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="createRoomBtn" type="button" class="py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition">
+            ＋ 创建新联机房间
+          </button>
+
+          <div class="flex gap-2">
+            <input id="joinRoomInput" type="text" maxlength="8" placeholder="输入房间号" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm uppercase font-mono text-white focus:outline-none focus:border-indigo-500" />
+            <button id="joinRoomBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-bold transition shrink-0">
+              加入
+            </button>
+          </div>
+        </div>
+
+        <!-- 房间内 4 个座位控制 -->
+        <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-300">四色座位控制（人类 / AI）</span>
+            <span class="text-[11px] text-slate-400">可随时切换 AI 接管或清空</span>
+          </div>
+          <div id="seatConfigList" class="space-y-2.5"></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <button id="leaveRoomBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+            退出房间（切回本地单机）
+          </button>
+          <button id="applyAndStartBtn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white transition">
+            开始 / 同步对局
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 规则说明模态框 -->
+  <div id="rulesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">Blokus 核心规则</h3>
+        <button id="closeRulesBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-6 space-y-3 text-sm text-slate-300 leading-relaxed">
+        <p><strong class="text-white">1. 棋盘与棋块：</strong>20×20 棋盘，红、黄、蓝、绿四色各持 21 块拼图（共 89 格）。</p>
+        <p><strong class="text-white">2. 起始落子：</strong>每位玩家的第一块拼图必须覆盖本色对应的棋盘角落（红左上、黄右上、蓝右下、绿左下）。</p>
+        <p><strong class="text-white">3. 连接规则：</strong>自己同色的棋块之间必须<span class="text-emerald-300 font-semibold">至少有一个角对角相连</span>，且<span class="text-rose-300 font-semibold">不能有任何一条边直接相邻</span>。</p>
+        <p><strong class="text-white">4. 异色接触：</strong>不同颜色的棋块之间可以随意边对边贴合，利用这点去封锁对手的拓展路线！</p>
+        <p><strong class="text-white">5. 计分胜负：</strong>无法再放子时可跳过回合；全部玩家无法继续时终局，统计<span class="text-amber-300 font-semibold">剩余未放置方格数</span>，越少越胜（放完全部 21 块额外 +15 分奖励，若最后放的是 1 格方块再 +5 分）。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算模态框 -->
+  <div id="gameOverModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden text-center p-6">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
+        🏆
+      </div>
+      <h3 class="text-xl font-extrabold text-white mb-1">本局已结束</h3>
+      <p id="winnerBanner" class="text-sm text-amber-300 font-semibold mb-4"></p>
+      <div id="finalScoresList" class="space-y-2 text-left mb-5"></div>
+      <div class="flex gap-3">
+        <button id="modalPlayAgainBtn" type="button" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white transition">
+          再来一局
+        </button>
+        <button id="closeGameOverBtn" type="button" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-300 transition">
+          查看棋盘
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase 实时联机模块（带安全降级与错误捕获） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== 1. 标准 Blokus 21 块棋子定义 ====================
+    const RAW_PIECES = [
+      // 1格 (1块)
+      { id: 'P1', name: '单格方块', cells: [[0, 0]] },
+      // 2格 (1块)
+      { id: 'I2', name: '二格直条', cells: [[0, 0], [0, 1]] },
+      // 3格 (2块)
+      { id: 'I3', name: '三格直条', cells: [[0, 0], [0, 1], [0, 2]] },
+      { id: 'V3', name: '三格拐角', cells: [[0, 0], [1, 0], [1, 1]] },
+      // 4格 (5块)
+      { id: 'I4', name: '四格长条', cells: [[0, 0], [0, 1], [0, 2], [0, 3]] },
+      { id: 'O4', name: '田字四格', cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },
+      { id: 'T4', name: 'T字四格', cells: [[0, 0], [0, 1], [0, 2], [1, 1]] },
+      { id: 'L4', name: 'L字四格', cells: [[0, 0], [1, 0], [2, 0], [2, 1]] },
+      { id: 'Z4', name: 'Z字四格', cells: [[0, 0], [0, 1], [1, 1], [1, 2]] },
+      // 5格 (12块)
+      { id: 'F5', name: 'F形五格', cells: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 1]] },
+      { id: 'I5', name: '五格长条', cells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
+      { id: 'L5', name: 'L形五格', cells: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1]] },
+      { id: 'N5', name: 'N形五格', cells: [[0, 1], [1, 1], [2, 0], [2, 1], [3, 0]] },
+      { id: 'P5', name: 'P形五格', cells: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]] },
+      { id: 'T5', name: 'T形五格', cells: [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1]] },
+      { id: 'U5', name: 'U形五格', cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] },
+      { id: 'V5', name: 'V形五格', cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]] },
+      { id: 'W5', name: 'W形五格', cells: [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2]] },
+      { id: 'X5', name: '十字五格', cells: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1]] },
+      { id: 'Y5', name: 'Y形五格', cells: [[0, 1], [1, 0], [1, 1], [2, 1], [3, 1]] },
+      { id: 'Z5', name: 'Z形五格', cells: [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2]] }
+    ];
+
+    const BOARD_SIZE = 20;
+    const PLAYER_META = [
+      { index: 0, name: '红方', colorClass: 'piece-0', textClass: 'text-red-400', badgeBg: 'bg-red-500/15 border-red-500/40', corner: [0, 0], cornerLabel: '左上角' },
+      { index: 1, name: '黄方', colorClass: 'piece-1', textClass: 'text-yellow-300', badgeBg: 'bg-yellow-400/15 border-yellow-400/40', corner: [0, 19], cornerLabel: '右上角' },
+      { index: 2, name: '蓝方', colorClass: 'piece-2', textClass: 'text-blue-400', badgeBg: 'bg-blue-500/15 border-blue-500/40', corner: [19, 19], cornerLabel: '右下角' },
+      { index: 3, name: '绿方', colorClass: 'piece-3', textClass: 'text-green-400', badgeBg: 'bg-green-500/15 border-green-500/40', corner: [19, 0], cornerLabel: '左下角' }
+    ];
+
+    // ==================== 2. 棋块几何变换工具 ====================
+    function normalizeCells(cells) {
+      let minR = Infinity, minC = Infinity;
+      for (const [r, c] of cells) {
+        if (r < minR) minR = r;
+        if (c < minC) minC = c;
+      }
+      const norm = cells.map(([r, c]) => [r - minR, c - minC]);
+      norm.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+      return norm;
+    }
+
+    function rotateCellsCW(cells) {
+      // (r, c) -> (c, -r)
+      return normalizeCells(cells.map(([r, c]) => [c, -r]));
+    }
+
+    function flipCellsHorizontal(cells) {
+      // (r, c) -> (r, -c)
+      return normalizeCells(cells.map(([r, c]) => [r, -c]));
+    }
+
+    function getTransformedCells(pieceId, rotation = 0, flipped = false) {
+      const base = RAW_PIECES.find(p => p.id === pieceId);
+      if (!base) return [];
+      let cur = normalizeCells(base.cells);
+      if (flipped) {
+        cur = flipCellsHorizontal(cur);
+      }
+      const steps = ((rotation % 4) + 4) % 4;
+      for (let i = 0; i < steps; i++) {
+        cur = rotateCellsCW(cur);
+      }
+      return cur;
+    }
+
+    // 生成某棋块所有不重复的旋转/翻转形态（用于 AI 高效搜索）
+    function getAllUniqueOrientations(pieceId) {
+      const seen = new Set();
+      const result = [];
+      for (const flipped of [false, true]) {
+        for (let rot = 0; rot < 4; rot++) {
+          const cells = getTransformedCells(pieceId, rot, flipped);
+          const key = JSON.stringify(cells);
+          if (!seen.has(key)) {
+            seen.add(key);
+            result.push({ cells, rotation: rot, flipped });
+          }
+        }
+      }
+      return result;
+    }
+
+    const ORIENTATION_CACHE = {};
+    for (const p of RAW_PIECES) {
+      ORIENTATION_CACHE[p.id] = getAllUniqueOrientations(p.id);
+    }
+
+    // ==================== 3. 核心游戏状态与联机初始化 ====================
+    const clientId = 'u_' + Math.random().toString(36).slice(2, 9);
+    let nickname = '玩家_' + clientId.slice(-4);
+
+    function createInitialGameState(seatsConfig = null) {
+      const defaultSeats = [
+        { type: 'human', ownerId: clientId, name: `${nickname} (红)` },
+        { type: 'ai', ownerId: null, name: '智械·阿尔法' },
+        { type: 'ai', ownerId: null, name: '智械·贝塔' },
+        { type: 'ai', ownerId: null, name: '智械·伽马' }
+      ];
+      const seats = seatsConfig || defaultSeats;
+      const remainingPieces = {};
+      for (let p = 0; p < 4; p++) {
+        remainingPieces[p] = RAW_PIECES.map(item => item.id);
+      }
+      return {
+        boardFlat: new Array(BOARD_SIZE * BOARD_SIZE).fill(-1), // -1 表示空，0~3 表示玩家颜色
+        currentPlayer: 0,
+        remainingPieces,
+        hasPlacedFirst: [false, false, false, false],
+        passedPlayers: [false, false, false, false],
+        consecutivePasses: 0,
+        gameOver: false,
+        seats,
+        logs: ['对局开始！红方需先覆盖左上角出发。'],
+        updatedAt: Date.now()
+      };
+    }
+
+    let gameState = createInitialGameState();
+    let roomId = null;
+    let db = null;
+    let authUser = null;
+    let unsubscribeRoom = null;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : 'blokus-online-default';
+
+    // 本地交互状态
+    let selectedPieceId = RAW_PIECES[RAW_PIECES.length - 1].id; // 默认选中一块大五格方便体验
+    let currentRotation = 0;
+    let currentFlipped = false;
+    let hoverAnchor = null;      // { r, c } 鼠标悬停锚点
+    let stagedAnchor = null;     // { r, c } 移动端/触屏待确认落点
+    let aiTimer = null;
+
+    // 尝试初始化 Firebase（若未配置环境变量则自动运行本地单机/模拟模式）
+    async function initCloudIfAvailable() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const cfg = JSON.parse(__firebase_config);
+          const app = initializeApp(cfg);
+          const auth = getAuth(app);
+          db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            authUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            authUser = cred.user;
+          }
+          updateSyncStatus('云端联机就绪');
+        } else {
+          updateSyncStatus('本地/AI 模式');
+        }
+      } catch (err) {
+        console.warn('云端初始化跳过，使用本地引擎:', err);
+        db = null;
+        updateSyncStatus('本地/AI 模式');
+      }
+    }
+
+    function updateSyncStatus(text) {
+      const el = document.getElementById('syncStatusText');
+      if (el) el.textContent = text;
+    }
+
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const box = document.getElementById('toastBox');
+      const textEl = document.getElementById('toastText');
+      if (!banner || !box || !textEl) return;
+
+      textEl.textContent = message;
+      box.className = 'px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-2 shadow-lg ';
+      if (type === 'error') {
+        box.className += 'bg-rose-950/90 border-rose-500/50 text-rose-200';
+      } else if (type === 'success') {
+        box.className += 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200';
+      } else {
+        box.className += 'bg-slate-900/95 border-indigo-500/40 text-indigo-200';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner')?.classList.add('hidden');
+    }
+
+    // ==================== 4. Blokus 合法性规则判定 ====================
+    function getBoardCell(boardFlat, r, c) {
+      if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return -1;
+      return boardFlat[r * BOARD_SIZE + c];
+    }
+
+    /**
+     * 判断某玩家在 (anchorR, anchorC) 放置 transformedCells 是否合法
+     * 返回 { valid: boolean, reason?: string }
+     */
+    function validatePlacement(state, playerIdx, transformedCells, anchorR, anchorC) {
+      if (!transformedCells || transformedCells.length === 0) {
+        return { valid: false, reason: '棋块为空' };
+      }
+
+      const placedCoords = [];
+      for (const [dr, dc] of transformedCells) {
+        const r = anchorR + dr;
+        const c = anchorC + dc;
+        if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) {
+          return { valid: false, reason: '超出棋盘边界' };
+        }
+        if (state.boardFlat[r * BOARD_SIZE + c] !== -1) {
+          return { valid: false, reason: '与已有棋子重叠' };
+        }
+        placedCoords.push([r, c]);
+      }
+
+      // 规则 1：同色棋块不能边对边接触
+      const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [r, c] of placedCoords) {
+        for (const [dr, dc] of orthoDirs) {
+          if (getBoardCell(state.boardFlat, r + dr, c + dc) === playerIdx) {
+            return { valid: false, reason: '同色棋块不能边对边相连' };
+          }
+        }
+      }
+
+      // 规则 2：首子必须覆盖本色角落；后续棋子必须至少有一个角对角接触同色棋块
+      if (!state.hasPlacedFirst[playerIdx]) {
+        const [cornerR, cornerC] = PLAYER_META[playerIdx].corner;
+        const coversCorner = placedCoords.some(([r, c]) => r === cornerR && c === cornerC);
+        if (!coversCorner) {
+          return { valid: false, reason: `首块必须覆盖${PLAYER_META[playerIdx].cornerLabel}` };
+        }
+        return { valid: true };
+      } else {
+        const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+        let touchesDiagonal = false;
+        for (const [r, c] of placedCoords) {
+          for (const [dr, dc] of diagDirs) {
+            if (getBoardCell(state.boardFlat, r + dr, c + dc) === playerIdx) {
+              touchesDiagonal = true;
+              break;
+            }
+          }
+          if (touchesDiagonal) break;
+        }
+        if (!touchesDiagonal) {
+          return { valid: false, reason: '必须与同色棋块角对角接触' };
+        }
+        return { valid: true };
+      }
+    }
+
+    // 检查某玩家是否至少有一个合法落子
+    function hasAnyValidMove(state, playerIdx) {
+      return Boolean(findFirstValidMove(state, playerIdx));
+    }
+
+    // 查找某玩家的第一个合法落子详情：{ pieceId, rotation, flipped, cells, r, c }
+    function findFirstValidMove(state, playerIdx) {
+      const pieces = state.remainingPieces[playerIdx] || [];
+      for (const pieceId of pieces) {
+        const orientations = ORIENTATION_CACHE[pieceId] || [];
+        for (const ori of orientations) {
+          for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+              if (validatePlacement(state, playerIdx, ori.cells, r, c).valid) {
+                return {
+                  pieceId,
+                  rotation: ori.rotation,
+                  flipped: ori.flipped,
+                  cells: ori.cells,
+                  r,
+                  c
+                };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // ==================== 5. 落子、跳回合与终局结算 ====================
+    function nextActivePlayer(state, fromIdx) {
+      for (let step = 1; step <= 4; step++) {
+        const cand = (fromIdx + step) % 4;
+        if (!state.passedPlayers[cand]) {
+          return cand;
+        }
+      }
+      return -1;
+    }
+
+    function applyMoveToState(state, playerIdx, pieceId, transformedCells, anchorR, anchorC) {
+      const check = validatePlacement(state, playerIdx, transformedCells, anchorR, anchorC);
+      if (!check.valid) return { ok: false, reason: check.reason };
+
+      const nextBoard = [...state.boardFlat];
+      for (const [dr, dc] of transformedCells) {
+        const idx = (anchorR + dr) * BOARD_SIZE + (anchorC + dc);
+        nextBoard[idx] = playerIdx;
+      }
+
+      const nextRemaining = {
+        ...state.remainingPieces,
+        [playerIdx]: (state.remainingPieces[playerIdx] || []).filter(id => id !== pieceId)
+      };
+
+      const nextFirst = [...state.hasPlacedFirst];
+      nextFirst[playerIdx] = true;
+
+      const pieceMeta = RAW_PIECES.find(p => p.id === pieceId);
+      const seatName = state.seats[playerIdx]?.name || PLAYER_META[playerIdx].name;
+      const logEntry = `${seatName} 放置了「${pieceMeta ? pieceMeta.name : pieceId}」(${transformedCells.length}格)`;
+      const nextLogs = [logEntry, ...(state.logs || [])].slice(0, 40);
+
+      let nextState = {
+        ...state,
+        boardFlat: nextBoard,
+        remainingPieces: nextRemaining,
+        hasPlacedFirst: nextFirst,
+        consecutivePasses: 0,
+        logs: nextLogs,
+        updatedAt: Date.now()
+      };
+
+      const upcoming = nextActivePlayer(nextState, playerIdx);
+      if (upcoming === -1) {
+        nextState.gameOver = true;
+        nextState.logs = ['所有玩家均已结束行动，对局结算！', ...nextState.logs].slice(0, 40);
+      } else {
+        nextState.currentPlayer = upcoming;
+      }
+
+      return { ok: true, state: nextState };
+    }
+
+    function applyPassToState(state, playerIdx, reasonText = '跳过本回合') {
+      const nextPassed = [...state.passedPlayers];
+      nextPassed[playerIdx] = true;
+
+      const seatName = state.seats[playerIdx]?.name || PLAYER_META[playerIdx].name;
+      const nextLogs = [`${seatName} ${reasonText}`, ...(state.logs || [])].slice(0, 40);
+
+      let nextState = {
+        ...state,
+        passedPlayers: nextPassed,
+        consecutivePasses: (state.consecutivePasses || 0) + 1,
+        logs: nextLogs,
+        updatedAt: Date.now()
+      };
+
+      const upcoming = nextActivePlayer(nextState, playerIdx);
+      if (upcoming === -1) {
+        nextState.gameOver = true;
+        nextState.logs = ['所有玩家均已结束行动，对局结算！', ...nextState.logs].slice(0, 40);
+      } else {
+        nextState.currentPlayer = upcoming;
+      }
+      return nextState;
+    }
+
+    function calculateScores(state) {
+      // 返回每位玩家的剩余格数与最终得分（剩余格数越少越好，最终得分越高越好）
+      return [0, 1, 2, 3].map(p => {
+        const remIds = state.remainingPieces[p] || [];
+        let remSquares = 0;
+        for (const id of remIds) {
+          const item = RAW_PIECES.find(x => x.id === id);
+          if (item) remSquares += item.cells.length;
+        }
+        let bonus = 0;
+        if (remIds.length === 0) {
+          bonus += 15;
+          // 若最后放的是单格方块再加 5 分
+          const lastLog = (state.logs || []).find(l => l.startsWith((state.seats[p]?.name || PLAYER_META[p].name)));
+          if (lastLog && lastLog.includes('单格方块')) bonus += 5;
+        }
+        const score = bonus - remSquares;
+        return {
+          playerIdx: p,
+          remPiecesCount: remIds.length,
+          remSquares,
+          bonus,
+          score
+        };
+      });
+    }
+
+    // ==================== 6. AI 策略引擎 ====================
+    function evaluateCandidateMove(state, playerIdx, pieceId, cells, anchorR, anchorC) {
+      const placed = cells.map(([dr, dc]) => [anchorR + dr, anchorC + dc]);
+      // 1. 优先出大块棋子（释放大拼图空间）
+      let score = placed.length * 14;
+
+      // 2. 鼓励向棋盘中心扩张，前期避免过早死守角落
+      const center = (BOARD_SIZE - 1) / 2;
+      let distSum = 0;
+      for (const [r, c] of placed) {
+        distSum += Math.abs(r - center) + Math.abs(c - center);
+      }
+      const avgDist = distSum / placed.length;
+      score += Math.max(0, 18 - avgDist) * 1.3;
+
+      // 3. 统计新的潜在“角对角”拓展点（扩张潜力）
+      const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+      const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      const futureCorners = new Set();
+
+      for (const [r, c] of placed) {
+        for (const [dr, dc] of diagDirs) {
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) continue;
+          if (state.boardFlat[nr * BOARD_SIZE + nc] !== -1) continue;
+          // 必须不与自身或其他同色棋块边相邻
+          let adjSame = placed.some(([pr, pc]) => Math.abs(pr - nr) + Math.abs(pc - nc) === 1);
+          if (!adjSame) {
+            for (const [odr, odc] of orthoDirs) {
+              if (getBoardCell(state.boardFlat, nr + odr, nc + odc) === playerIdx) {
+                adjSame = true;
+                break;
+              }
+            }
+          }
+          if (!adjSame) {
+            futureCorners.add(`${nr},${nc}`);
+          }
+        }
+      }
+      score += futureCorners.size * 3.2;
+
+      // 4. 适度靠近对手棋子制造卡位压力
+      for (const [r, c] of placed) {
+        for (const [dr, dc] of orthoDirs) {
+          const val = getBoardCell(state.boardFlat, r + dr, c + dc);
+          if (val !== -1 && val !== playerIdx) {
+            score += 2.0;
+          }
+        }
+      }
+
+      // 加入轻微随机扰动，避免多台 AI 走法完全机械重复
+      score += Math.random() * 2.5;
+      return score;
+    }
+
+    function computeBestAIMove(state, playerIdx) {
+      const pieces = state.remainingPieces[playerIdx] || [];
+      if (pieces.length === 0) return null;
+
+      let best = null;
+      // 优先搜索较大棋块以提升效率与棋力
+      const sortedPieces = [...pieces].sort((a, b) => {
+        const sa = RAW_PIECES.find(p => p.id === a)?.cells.length || 0;
+        const sb = RAW_PIECES.find(p => p.id === b)?.cells.length || 0;
+        return sb - sa;
+      });
+
+      for (const pieceId of sortedPieces) {
+        const orientations = ORIENTATION_CACHE[pieceId] || [];
+        for (const ori of orientations) {
+          for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+              if (validatePlacement(state, playerIdx, ori.cells, r, c).valid) {
+                const val = evaluateCandidateMove(state, playerIdx, pieceId, ori.cells, r, c);
+                if (!best || val > best.score) {
+                  best = { pieceId, cells: ori.cells, r, c, score: val };
+                }
+              }
+            }
+          }
+        }
+        // 找到高分大块后，若已存在不错解可提前剪枝，保证秒级响应
+        if (best && best.score > 95 && sortedPieces.indexOf(pieceId) >= 4) {
+          break;
+        }
+      }
+      return best;
+    }
+
+    function canCurrentUserControlPlayer(state, playerIdx) {
+      if (state.gameOver) return false;
+      const seat = state.seats[playerIdx];
+      if (!seat) return false;
+      if (seat.type === 'ai') return false;
+      if (!roomId) {
+        // 本地单机模式：所有标记为 human 的座位均可由当前浏览器操作
+        return seat.type === 'human';
+      }
+      // 联机模式：属于自己的座位，或无人认领的空人类座位可操作
+      return seat.ownerId === clientId || !seat.ownerId;
+    }
+
+    function shouldTriggerAI(state) {
+      if (state.gameOver) return false;
+      const seat = state.seats[state.currentPlayer];
+      if (!seat || seat.type !== 'ai') return false;
+      if (!roomId) return true;
+      // 联机房间中由座位 0 的控制者或第一个人类玩家负责驱动 AI，避免多客户端重复提交
+      const firstHumanIdx = state.seats.findIndex(s => s.type === 'human' && s.ownerId);
+      const driverIdx = firstHumanIdx >= 0 ? firstHumanIdx : 0;
+      return state.seats[driverIdx]?.ownerId === clientId;
+    }
+
+    function scheduleAITurnIfNeeded() {
+      if (aiTimer) {
+        clearTimeout(aiTimer);
+        aiTimer = null;
+      }
+      if (!shouldTriggerAI(gameState)) return;
+
+      const actingPlayer = gameState.currentPlayer;
+      aiTimer = setTimeout(() => {
+        if (gameState.gameOver || gameState.currentPlayer !== actingPlayer) return;
+        const move = computeBestAIMove(gameState, actingPlayer);
+        if (move) {
+          const res = applyMoveToState(gameState, actingPlayer, move.pieceId, move.cells, move.r, move.c);
+          if (res.ok) {
+            commitState(res.state);
+          } else {
+            commitState(applyPassToState(gameState, actingPlayer, '无可用落子，跳过回合'));
+          }
+        } else {
+          commitState(applyPassToState(gameState, actingPlayer, '无可用落子，跳过回合'));
+        }
+      }, 420);
+    }
+
+    // ==================== 7. 状态提交与云端同步 ====================
+    async function commitState(newState) {
+      gameState = newState;
+      stagedAnchor = null;
+      hoverAnchor = null;
+      ensureValidSelectedPiece();
+      renderAll();
+      scheduleAITurnIfNeeded();
+
+      if (roomId && db) {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'blokus_rooms', roomId);
+          await setDoc(roomRef, {
+            gameState: serializeStateForCloud(gameState),
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.error('同步房间状态失败:', err);
+          showToast('云端同步异常，已保留本地进度', 'error');
+        }
+      }
+    }
+
+    function serializeStateForCloud(st) {
+      return {
+        boardFlat: st.boardFlat,
+        currentPlayer: st.currentPlayer,
+        remainingPieces: st.remainingPieces,
+        hasPlacedFirst: st.hasPlacedFirst,
+        passedPlayers: st.passedPlayers,
+        consecutivePasses: st.consecutivePasses,
+        gameOver: st.gameOver,
+        seats: st.seats,
+        logs: st.logs,
+        updatedAt: Date.now()
+      };
+    }
+
+    function subscribeToRoom(targetRoomId) {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      if (!db) return;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'blokus_rooms', targetRoomId);
+      unsubscribeRoom = onSnapshot(
+        roomRef,
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (!data || !data.gameState) return;
+          const incoming = data.gameState;
+          // 避免自身刚提交的相同时间戳重复触发闪烁
+          if (incoming.updatedAt && gameState.updatedAt && incoming.updatedAt < gameState.updatedAt) {
+            return;
+          }
+          gameState = {
+            ...createInitialGameState(),
+            ...incoming,
+            remainingPieces: incoming.remainingPieces || createInitialGameState().remainingPieces
+          };
+          stagedAnchor = null;
+          ensureValidSelectedPiece();
+          renderAll();
+          scheduleAITurnIfNeeded();
+        },
+        (err) => {
+          console.error('房间监听出错:', err);
+          showToast('实时联机连接中断，请检查网络', 'error');
+        }
+      );
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    async function handleCreateRoom() {
+      nickname = (document.getElementById('nicknameInput').value || '').trim() || nickname;
+      const code = generateRoomCode();
+      const freshSeats = [
+        { type: 'human', ownerId: clientId, name: `${nickname} (红)` },
+        { type: 'ai', ownerId: null, name: '智械·阿尔法' },
+        { type: 'human', ownerId: null, name: '等待好友 (蓝)' },
+        { type: 'ai', ownerId: null, name: '智械·伽马' }
+      ];
+      const freshState = createInitialGameState(freshSeats);
+
+      if (!db) {
+        roomId = code;
+        gameState = freshState;
+        updateRoomUI();
+        closeLobbyModal();
+        renderAll();
+        scheduleAITurnIfNeeded();
+        showToast(`已创建房间 ${code}（当前为本地模拟房间，若配置了云端环境将自动跨设备同步）`, 'info');
+        return;
+      }
+
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'blokus_rooms', code);
+        await setDoc(roomRef, {
+          roomId: code,
+          createdBy: clientId,
+          gameState: serializeStateForCloud(freshState),
+          updatedAt: Date.now()
+        });
+        roomId = code;
+        gameState = freshState;
+        subscribeToRoom(code);
+        updateRoomUI();
+        closeLobbyModal();
+        renderAll();
+        scheduleAITurnIfNeeded();
+        showToast(`房间 ${code} 创建成功！快把房间号发给好友吧`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('创建房间失败，请稍后重试', 'error');
+      }
+    }
+
+    async function handleJoinRoom() {
+      nickname = (document.getElementById('nicknameInput').value || '').trim() || nickname;
+      const inputCode = (document.getElementById('joinRoomInput').value || '').trim().toUpperCase();
+      if (!inputCode) {
+        showToast('请输入要加入的房间号', 'error');
+        return;
+      }
+
+      if (!db) {
+        showToast('当前未检测到云端数据库配置，无法加入远端房间，可先创建房间体验或使用单人/AI模式', 'error');
+        return;
+      }
+
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'blokus_rooms', inputCode);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast(`未找到房间 ${inputCode}，请核对房间号`, 'error');
+          return;
+        }
+
+        const data = snap.data();
+        const remoteState = {
+          ...createInitialGameState(),
+          ...(data.gameState || {})
+        };
+
+        // 自动认领一个空人类座位，若无空位则作为观战/接管协作者
+        const emptyHumanIdx = remoteState.seats.findIndex(s => s.type === 'human' && !s.ownerId);
+        if (emptyHumanIdx >= 0) {
+          remoteState.seats[emptyHumanIdx] = {
+            type: 'human',
+            ownerId: clientId,
+            name: `${nickname} (${PLAYER_META[emptyHumanIdx].name[0]})`
+          };
+          remoteState.logs = [`${nickname} 加入了 ${PLAYER_META[emptyHumanIdx].name} 座位`, ...(remoteState.logs || [])].slice(0, 40);
+          await setDoc(roomRef, {
+            gameState: serializeStateForCloud(remoteState),
+            updatedAt: Date.now()
+          }, { merge: true });
+        }
+
+        roomId = inputCode;
+        gameState = remoteState;
+        subscribeToRoom(inputCode);
+        updateRoomUI();
+        closeLobbyModal();
+        renderAll();
+        scheduleAITurnIfNeeded();
+        showToast(`已成功加入房间 ${inputCode}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('加入房间失败，请稍后再试', 'error');
+      }
+    }
+
+    function handleLeaveRoom() {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      roomId = null;
+      updateRoomUI();
+      gameState = createInitialGameState();
+      closeLobbyModal();
+      renderAll();
+      scheduleAITurnIfNeeded();
+      showToast('已退出房间，切回单人 vs AI 模式', 'info');
+    }
+
+    function updateRoomUI() {
+      const badge = document.getElementById('roomBadge');
+      const codeEl = document.getElementById('roomCodeDisplay');
+      if (roomId) {
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+        codeEl.textContent = roomId;
+        updateSyncStatus(`联机中 · ${roomId}`);
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+        updateSyncStatus(db ? '云端就绪（单机）' : '本地/AI 模式');
+      }
+    }
+
+    // ==================== 8. UI 渲染逻辑 ====================
+    function ensureValidSelectedPiece() {
+      const list = gameState.remainingPieces[gameState.currentPlayer] || [];
+      if (list.length === 0) {
+        selectedPieceId = null;
+        return;
+      }
+      if (!selectedPieceId || !list.includes(selectedPieceId)) {
+        selectedPieceId = list[list.length - 1];
+        currentRotation = 0;
+        currentFlipped = false;
+      }
+    }
+
+    function buildBoardDomOnce() {
+      const boardEl = document.getElementById('board');
+      if (boardEl.children.length === BOARD_SIZE * BOARD_SIZE) return;
+      boardEl.innerHTML = '';
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = String(r);
+          cell.dataset.c = String(c);
+
+          // 标记四个起始角落
+          for (const meta of PLAYER_META) {
+            if (meta.corner[0] === r && meta.corner[1] === c) {
+              cell.classList.add(`corner-${meta.index}`);
+            }
+          }
+
+          cell.addEventListener('pointerenter', () => {
+            hoverAnchor = { r, c };
+            renderBoardCells();
+          });
+
+          cell.addEventListener('click', () => {
+            onBoardCellClicked(r, c);
+          });
+
+          boardEl.appendChild(cell);
+        }
+      }
+
+      boardEl.addEventListener('pointerleave', () => {
+        hoverAnchor = null;
+        renderBoardCells();
+      });
+    }
+
+    function renderBoardCells() {
+      buildBoardDomOnce();
+      const boardEl = document.getElementById('board');
+      const children = boardEl.children;
+
+      // 计算预览锚点：优先使用移动端 stagedAnchor，其次使用 hoverAnchor
+      const activeAnchor = stagedAnchor || hoverAnchor;
+      let previewMap = new Map(); // "r,c" -> { valid: boolean }
+
+      const canAct = canCurrentUserControlPlayer(gameState, gameState.currentPlayer);
+      if (canAct && selectedPieceId && activeAnchor) {
+        const tCells = getTransformedCells(selectedPieceId, currentRotation, currentFlipped);
+        const check = validatePlacement(gameState, gameState.currentPlayer, tCells, activeAnchor.r, activeAnchor.c);
+        for (const [dr, dc] of tCells) {
+          const pr = activeAnchor.r + dr;
+          const pc = activeAnchor.c + dc;
+          if (pr >= 0 && pr < BOARD_SIZE && pc >= 0 && pc < BOARD_SIZE) {
+            previewMap.set(`${pr},${pc}`, { valid: check.valid, reason: check.reason });
+          }
+        }
+      }
+
+      for (let i = 0; i < BOARD_SIZE * BOARD_SIZE; i++) {
+        const r = Math.floor(i / BOARD_SIZE);
+        const c = i % BOARD_SIZE;
+        const cellEl = children[i];
+        const owner = gameState.boardFlat[i];
+
+        cellEl.className = 'cell';
+        for (const meta of PLAYER_META) {
+          if (meta.corner[0] === r && meta.corner[1] === c) {
+            cellEl.classList.add(`corner-${meta.index}`);
+          }
+        }
+
+        if (owner !== -1) {
+          cellEl.classList.add(`piece-${owner}`, 'rounded-[3px]');
+        }
+
+        const pv = previewMap.get(`${r},${c}`);
+        if (pv) {
+          if (pv.valid) {
+            cellEl.classList.add(`piece-${gameState.currentPlayer}`, 'preview-valid', 'rounded-[3px]');
+          } else {
+            cellEl.classList.add('preview-invalid', 'rounded-[3px]');
+          }
+        }
+      }
+
+      // 更新手机/快捷确认栏按钮状态
+      const confirmBtn = document.getElementById('confirmPlaceBtn');
+      const summaryEl = document.getElementById('selectedPieceSummary');
+      if (stagedAnchor && selectedPieceId && canAct) {
+        const tCells = getTransformedCells(selectedPieceId, currentRotation, currentFlipped);
+        const check = validatePlacement(gameState, gameState.currentPlayer, tCells, stagedAnchor.r, stagedAnchor.c);
+        confirmBtn.disabled = !check.valid;
+        summaryEl.textContent = check.valid
+          ? `已选定落点 (${stagedAnchor.r + 1}, ${stagedAnchor.c + 1})，点击确认落子`
+          : `不可放置：${check.reason}`;
+      } else {
+        confirmBtn.disabled = true;
+        const pMeta = RAW_PIECES.find(p => p.id === selectedPieceId);
+        summaryEl.textContent = pMeta
+          ? `当前棋块：${pMeta.name}（点击棋盘预览/落子）`
+          : '当前无可用棋块';
+      }
+    }
+
+    function onBoardCellClicked(r, c) {
+      if (gameState.gameOver) {
+        showToast('本局已结束，可点击“再来一局”重新开始', 'info');
+        return;
+      }
+      const curPlayer = gameState.currentPlayer;
+      if (!canCurrentUserControlPlayer(gameState, curPlayer)) {
+        const seat = gameState.seats[curPlayer];
+        showToast(`当前是 ${seat?.name || PLAYER_META[curPlayer].name} 的回合`, 'info');
+        return;
+      }
+      if (!selectedPieceId) {
+        showToast('请先从右侧棋块库选择一块拼图', 'info');
+        return;
+      }
+
+      const tCells = getTransformedCells(selectedPieceId, currentRotation, currentFlipped);
+      const check = validatePlacement(gameState, curPlayer, tCells, r, c);
+
+      // 触摸屏或二次点击确认机制：若点击已暂存的同一锚点且合法，直接落子；否则暂存预览并尝试落子
+      const isSameStaged = stagedAnchor && stagedAnchor.r === r && stagedAnchor.c === c;
+      const isTouchLike = window.matchMedia('(pointer: coarse)').matches;
+
+      if (check.valid && (!isTouchLike || isSameStaged)) {
+        const res = applyMoveToState(gameState, curPlayer, selectedPieceId, tCells, r, c);
+        if (res.ok) {
+          commitState(res.state);
+          return;
+        }
+      }
+
+      stagedAnchor = { r, c };
+      renderBoardCells();
+      if (!check.valid) {
+        showToast(`无法在此落子：${check.reason}`, 'error');
+      } else if (isTouchLike) {
+        showToast('已预览落点，点击“确认落子”或再次点击该格完成放置', 'info');
+      }
+    }
+
+    function renderPlayersPanel() {
+      const listEl = document.getElementById('playersList');
+      const scores = calculateScores(gameState);
+      listEl.innerHTML = '';
+
+      for (const meta of PLAYER_META) {
+        const p = meta.index;
+        const seat = gameState.seats[p] || { type: 'ai', name: meta.name };
+        const isTurn = !gameState.gameOver && gameState.currentPlayer === p;
+        const sc = scores[p];
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border transition ${
+          isTurn
+            ? `${meta.badgeBg} ring-2 ring-white/25 shadow-md`
+            : 'bg-slate-950/60 border-slate-800/90 opacity-90'
+        }`;
+
+        const roleBadge = seat.type === 'ai'
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold">AI</span>`
+          : `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30 font-semibold">人类</span>`;
+
+        const statusBadge = gameState.passedPlayers[p]
+          ? `<span class="text-[10px] text-slate-400">已跳过</span>`
+          : isTurn
+            ? `<span class="text-[10px] font-bold text-emerald-300 animate-pulse">行动中</span>`
+            : '';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-sm shrink-0 ${meta.colorClass}"></span>
+              <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(seat.name)}</span>
+              ${roleBadge}
+            </div>
+            ${statusBadge}
+          </div>
+          <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
+            <span>剩余 <strong class="text-slate-200">${sc.remSquares}</strong> 格 (${sc.remPiecesCount} 块)</span>
+            <span class="font-mono text-slate-300">得分: ${sc.score}</span>
+          </div>
+        `;
+        listEl.appendChild(card);
+      }
+
+      // 跳过与一键检查按钮状态
+      const passBtn = document.getElementById('passTurnBtn');
+      const checkBtn = document.getElementById('checkMovesBtn');
+      const canAct = canCurrentUserControlPlayer(gameState, gameState.currentPlayer);
+      passBtn.disabled = !canAct || gameState.gameOver;
+      if (checkBtn) {
+        checkBtn.disabled = !canAct || gameState.gameOver;
+      }
+
+      // 顶部当前回合指示器
+      const turnInd = document.getElementById('turnIndicator');
+      if (gameState.gameOver) {
+        turnInd.innerHTML = `<span class="text-amber-300">对局已结束</span>`;
+      } else {
+        const curMeta = PLAYER_META[gameState.currentPlayer];
+        const curSeat = gameState.seats[gameState.currentPlayer];
+        turnInd.innerHTML = `
+          <span class="w-3.5 h-3.5 rounded-sm ${curMeta.colorClass}"></span>
+          <span class="${curMeta.textClass}">${escapeHtml(curSeat?.name || curMeta.name)}</span>
+          <span class="text-slate-400 font-normal text-xs">${canAct ? '（轮到你操作）' : '（等待行动中...）'}</span>
+        `;
+      }
+    }
+
+    function renderMiniPieceGrid(cells, colorClass, cellPxClass = 'mini-cell') {
+      let maxR = 0, maxC = 0;
+      for (const [r, c] of cells) {
+        if (r > maxR) maxR = r;
+        if (c > maxC) maxC = c;
+      }
+      const cellSet = new Set(cells.map(([r, c]) => `${r},${c}`));
+      const grid = document.createElement('div');
+      grid.className = 'mini-grid';
+      grid.style.gridTemplateColumns = `repeat(${maxC + 1}, max-content)`;
+
+      for (let r = 0; r <= maxR; r++) {
+        for (let c = 0; c <= maxC; c++) {
+          const sq = document.createElement('div');
+          if (cellSet.has(`${r},${c}`)) {
+            sq.className = `${cellPxClass} ${colorClass}`;
+          } else {
+            sq.className = `${cellPxClass} bg-transparent`;
+          }
+          grid.appendChild(sq);
+        }
+      }
+      return grid;
+    }
+
+    function renderPiecesTray() {
+      const trayEl = document.getElementById('piecesTray');
+      const activePreviewEl = document.getElementById('activePiecePreview');
+      const activeNameEl = document.getElementById('activePieceName');
+      const activeHintEl = document.getElementById('activePieceHint');
+      const activeSizeEl = document.getElementById('activePieceSize');
+      const remCountEl = document.getElementById('remainingPiecesCount');
+
+      const curPlayer = gameState.currentPlayer;
+      const colorClass = PLAYER_META[curPlayer].colorClass;
+      const remIds = gameState.remainingPieces[curPlayer] || [];
+      remCountEl.textContent = `${remIds.length} 块`;
+
+      // 当前选中棋块预览
+      activePreviewEl.innerHTML = '';
+      if (selectedPieceId && remIds.includes(selectedPieceId)) {
+        const meta = RAW_PIECES.find(p => p.id === selectedPieceId);
+        const tCells = getTransformedCells(selectedPieceId, currentRotation, currentFlipped);
+        activePreviewEl.appendChild(renderMiniPieceGrid(tCells, colorClass, 'w-3.5 h-3.5 rounded-[3px]'));
+        activeNameEl.textContent = meta ? meta.name : selectedPieceId;
+        activeSizeEl.textContent = `${tCells.length} 格`;
+        activeHintEl.textContent = `旋转 ${currentRotation * 90}° · ${currentFlipped ? '已翻转' : '未翻转'}`;
+      } else {
+        activeNameEl.textContent = '暂无可用棋块';
+        activeSizeEl.textContent = '0 格';
+        activeHintEl.textContent = '可点击“跳过本回合”';
+      }
+
+      // 棋块列表
+      trayEl.innerHTML = '';
+      for (const pieceId of remIds) {
+        const pMeta = RAW_PIECES.find(p => p.id === pieceId);
+        if (!pMeta) continue;
+        const isSelected = pieceId === selectedPieceId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2.5 rounded-xl border flex flex-col items-center justify-between gap-1.5 min-h-[78px] transition ${
+          isSelected
+            ? 'bg-indigo-500/20 border-indigo-400 ring-2 ring-indigo-400/40 scale-[1.02]'
+            : 'bg-slate-950/65 hover:bg-slate-800/80 border-slate-800'
+        }`;
+        const tCells = isSelected
+          ? getTransformedCells(pieceId, currentRotation, currentFlipped)
+          : normalizeCells(pMeta.cells);
+
+        btn.appendChild(renderMiniPieceGrid(tCells, colorClass));
+        const label = document.createElement('span');
+        label.className = 'text-[11px] text-slate-300 font-medium truncate max-w-full';
+        label.textContent = pMeta.name;
+        btn.appendChild(label);
+
+        btn.addEventListener('click', () => {
+          selectedPieceId = pieceId;
+          stagedAnchor = null;
+          renderPiecesTray();
+          renderBoardCells();
+        });
+
+        trayEl.appendChild(btn);
+      }
+    }
+
+    function renderLogs() {
+      const logEl = document.getElementById('moveLog');
+      logEl.innerHTML = '';
+      const logs = gameState.logs || [];
+      for (const entry of logs) {
+        const div = document.createElement('div');
+        div.className = 'px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800/70';
+        div.textContent = entry;
+        logEl.appendChild(div);
+      }
+    }
+
+    function checkAndRenderGameOverModal() {
+      const modal = document.getElementById('gameOverModal');
+      if (!gameState.gameOver) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        return;
+      }
+
+      const scores = calculateScores(gameState);
+      const ranked = [...scores].sort((a, b) => b.score - a.score || a.remSquares - b.remSquares);
+      const topScore = ranked[0].score;
+      const winners = ranked.filter(r => r.score === topScore);
+
+      const winnerBanner = document.getElementById('winnerBanner');
+      if (winners.length > 1) {
+        const names = winners.map(w => gameState.seats[w.playerIdx]?.name || PLAYER_META[w.playerIdx].name).join('、');
+        winnerBanner.textContent = `平局！获胜者：${names}（得分 ${topScore}）`;
+      } else {
+        const wIdx = winners[0].playerIdx;
+        const wName = gameState.seats[wIdx]?.name || PLAYER_META[wIdx].name;
+        winnerBanner.textContent = `冠军：${wName}（最终得分 ${topScore}，剩余 ${winners[0].remSquares} 格）`;
+      }
+
+      const listEl = document.getElementById('finalScoresList');
+      listEl.innerHTML = '';
+      ranked.forEach((item, idx) => {
+        const meta = PLAYER_META[item.playerIdx];
+        const seat = gameState.seats[item.playerIdx];
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-xs sm:text-sm';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold text-slate-400 w-5">#${idx + 1}</span>
+            <span class="w-3.5 h-3.5 rounded-sm ${meta.colorClass}"></span>
+            <span class="font-bold text-white">${escapeHtml(seat?.name || meta.name)}</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold text-amber-300">${item.score} 分</span>
+            <span class="text-xs text-slate-400 ml-2">剩 ${item.remSquares} 格</span>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderAll() {
+      renderPlayersPanel();
+      renderBoardCells();
+      renderPiecesTray();
+      renderLogs();
+      checkAndRenderGameOverModal();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 9. 联机大厅座位配置交互 ====================
+    let draftSeats = null;
+
+    function openLobbyModal() {
+      nickname = (document.getElementById('nicknameInput').value || '').trim() || nickname;
+      document.getElementById('nicknameInput').value = nickname;
+      draftSeats = gameState.seats.map(s => ({ ...s }));
+      renderSeatConfigList();
+      const modal = document.getElementById('lobbyModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLobbyModal() {
+      const modal = document.getElementById('lobbyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderSeatConfigList() {
+      const container = document.getElementById('seatConfigList');
+      container.innerHTML = '';
+      const aiNames = ['智械·阿尔法', '智械·贝塔', '智械·伽马', '智械·德尔塔'];
+
+      PLAYER_META.forEach((meta, idx) => {
+        const seat = draftSeats[idx];
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-3.5 h-3.5 rounded-sm shrink-0 ${meta.colorClass}"></span>
+            <span class="text-xs font-bold text-white truncate">${escapeHtml(seat.name)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-idx="${idx}" data-mode="human" class="seat-mode-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+              seat.type === 'human' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+            }">人类</button>
+            <button type="button" data-idx="${idx}" data-mode="ai" class="seat-mode-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+              seat.type === 'ai' ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+            }">AI</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.seat-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.idx);
+          const mode = btn.dataset.mode;
+          const nick = (document.getElementById('nicknameInput').value || '').trim() || nickname;
+          if (mode === 'ai') {
+            draftSeats[idx] = {
+              type: 'ai',
+              ownerId: null,
+              name: aiNames[idx] || `AI-${idx + 1}`
+            };
+          } else {
+            draftSeats[idx] = {
+              type: 'human',
+              ownerId: draftSeats[idx].ownerId || clientId,
+              name: `${nick} (${PLAYER_META[idx].name[0]})`
+            };
+          }
+          renderSeatConfigList();
+        });
+      });
+    }
+
+    // ==================== 10. 事件绑定与启动 ====================
+    function rotateCurrentPiece() {
+      currentRotation = (currentRotation + 1) % 4;
+      renderPiecesTray();
+      renderBoardCells();
+    }
+
+    function flipCurrentPiece() {
+      currentFlipped = !currentFlipped;
+      renderPiecesTray();
+      renderBoardCells();
+    }
+
+    function resetOrientation() {
+      currentRotation = 0;
+      currentFlipped = false;
+      renderPiecesTray();
+      renderBoardCells();
+    }
+
+    function resetMatch(customSeats = null) {
+      if (aiTimer) {
+        clearTimeout(aiTimer);
+        aiTimer = null;
+      }
+      const seatsToUse = customSeats || gameState.seats.map(s => ({ ...s }));
+      stagedAnchor = null;
+      hoverAnchor = null;
+      selectedPieceId = RAW_PIECES[RAW_PIECES.length - 1].id;
+      currentRotation = 0;
+      currentFlipped = false;
+      commitState(createInitialGameState(seatsToUse));
+    }
+
+    function bindEvents() {
+      document.getElementById('closeToastBtn').addEventListener('click', hideToast);
+
+      // 旋转 / 翻转 / 还原形态按钮
+      document.getElementById('rotateBtn').addEventListener('click', rotateCurrentPiece);
+      document.getElementById('dockRotateBtn').addEventListener('click', rotateCurrentPiece);
+      document.getElementById('flipBtn').addEventListener('click', flipCurrentPiece);
+      document.getElementById('dockFlipBtn').addEventListener('click', flipCurrentPiece);
+      document.getElementById('dockResetOrientBtn').addEventListener('click', resetOrientation);
+
+      // 移动端确认落子按钮
+      document.getElementById('confirmPlaceBtn').addEventListener('click', () => {
+        if (!stagedAnchor || !selectedPieceId || gameState.gameOver) return;
+        const curPlayer = gameState.currentPlayer;
+        if (!canCurrentUserControlPlayer(gameState, curPlayer)) return;
+        const tCells = getTransformedCells(selectedPieceId, currentRotation, currentFlipped);
+        const res = applyMoveToState(gameState, curPlayer, selectedPieceId, tCells, stagedAnchor.r, stagedAnchor.c);
+        if (res.ok) {
+          commitState(res.state);
+        } else {
+          showToast(`无法落子：${res.reason}`, 'error');
+        }
+      });
+
+      document.getElementById('checkMovesBtn').addEventListener('click', () => {
+        if (gameState.gameOver) {
+          showToast('本局已结束，无需检查', 'info');
+          return;
+        }
+        const curPlayer = gameState.currentPlayer;
+        if (!canCurrentUserControlPlayer(gameState, curPlayer)) {
+          showToast('当前不是你的操作回合', 'info');
+          return;
+        }
+
+        const found = findFirstValidMove(gameState, curPlayer);
+        if (found) {
+          selectedPieceId = found.pieceId;
+          currentRotation = found.rotation;
+          currentFlipped = found.flipped;
+          stagedAnchor = { r: found.r, c: found.c };
+          hoverAnchor = { r: found.r, c: found.c };
+          renderPiecesTray();
+          renderBoardCells();
+          const pMeta = RAW_PIECES.find(p => p.id === found.pieceId);
+          showToast(
+            `还有可放位置！已为你自动选中「${pMeta ? pMeta.name : found.pieceId}」并在棋盘预览 (${found.r + 1}, ${found.c + 1})`,
+            'success'
+          );
+        } else {
+          stagedAnchor = null;
+          renderBoardCells();
+          showToast('经检查，当前已没有任何合法落点！你可以直接点击“跳过本回合”', 'error');
+        }
+      });
+
+      document.getElementById('passTurnBtn').addEventListener('click', () => {
+        const curPlayer = gameState.currentPlayer;
+        if (!canCurrentUserControlPlayer(gameState, curPlayer) || gameState.gameOver) return;
+        commitState(applyPassToState(gameState, curPlayer, '主动跳过本回合'));
+      });
+
+      document.getElementById('resetGameBtn').addEventListener('click', () => {
+        resetMatch();
+        showToast('已重新开始新一局', 'info');
+      });
+
+      document.getElementById('quickSoloBtn').addEventListener('click', () => {
+        if (unsubscribeRoom) {
+          unsubscribeRoom();
+          unsubscribeRoom = null;
+        }
+        roomId = null;
+        updateRoomUI();
+        const soloSeats = [
+          { type: 'human', ownerId: clientId, name: `${nickname} (红)` },
+          { type: 'ai', ownerId: null, name: '智械·阿尔法' },
+          { type: 'ai', ownerId: null, name: '智械·贝塔' },
+          { type: 'ai', ownerId: null, name: '智械·伽马' }
+        ];
+        resetMatch(soloSeats);
+        showToast('已切换为单人 vs 3 位 AI 对战', 'info');
+      });
+
+      // 大厅与联机按钮
+      document.getElementById('openLobbyBtn').addEventListener('click', openLobbyModal);
+      document.getElementById('closeLobbyBtn').addEventListener('click', closeLobbyModal);
+      document.getElementById('createRoomBtn').addEventListener('click', handleCreateRoom);
+      document.getElementById('joinRoomBtn').addEventListener('click', handleJoinRoom);
+      document.getElementById('leaveRoomBtn').addEventListener('click', handleLeaveRoom);
+
+      document.getElementById('applyAndStartBtn').addEventListener('click', () => {
+        nickname = (document.getElementById('nicknameInput').value || '').trim() || nickname;
+        const nextSeats = (draftSeats || gameState.seats).map(s => ({ ...s }));
+        closeLobbyModal();
+        resetMatch(nextSeats);
+        showToast('已应用座位配置并开始对局', 'success');
+      });
+
+      document.getElementById('copyRoomBtn').addEventListener('click', () => {
+        if (!roomId) return;
+        const temp = document.createElement('input');
+        temp.value = roomId;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast(`房间号 ${roomId} 已复制到剪贴板`, 'success');
+      });
+
+      // 规则与结算弹窗
+      document.getElementById('rulesBtn').addEventListener('click', () => {
+        const m = document.getElementById('rulesModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('closeRulesBtn').addEventListener('click', () => {
+        const m = document.getElementById('rulesModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      document.getElementById('modalPlayAgainBtn').addEventListener('click', () => {
+        resetMatch();
+      });
+      document.getElementById('closeGameOverBtn').addEventListener('click', () => {
+        const m = document.getElementById('gameOverModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      // 键盘快捷键（R 旋转，F 翻转，Esc 关闭弹窗）
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+        if (e.key === 'r' || e.key === 'R') {
+          rotateCurrentPiece();
+        } else if (e.key === 'f' || e.key === 'F') {
+          flipCurrentPiece();
+        } else if (e.key === 'Escape') {
+          closeLobbyModal();
+          document.getElementById('rulesModal').classList.add('hidden');
+          document.getElementById('rulesModal').classList.remove('flex');
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('nicknameInput').value = nickname;
+      bindEvents();
+      renderAll();
+      await initCloudIfAvailable();
+      scheduleAITurnIfNeeded();
+    });
+  </script>
+</body>
+</html>
